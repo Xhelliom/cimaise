@@ -21,5 +21,6 @@ Pas fait :
 - Installation sur la Frame : paquet signé (dist/cimaise.wgt, mêmes certificats), mais la TV ne répondait ni au ping
   ni sur le port 26101 (23 h 45, sans doute en veille). À relancer TV allumée en mode développeur :
   `CIMAISE_LOCAL_DIR=~/git/cimaise/.local scripts/tizen/install.sh` puis `launch.sh`.
+  Second essai le 13/11 à 23 h 50 : ping 192.168.1.70 sans réponse, port 26101 fermé. Arrêté là, sans boucle.
 - Vérification par Stéphane sur la Frame : à faire (recette sur la carte). Coût à surveiller sur la TV : l'ombre floue
   du bouton focalisé (box-shadow statique, pas animée).
