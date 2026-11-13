@@ -24,10 +24,16 @@ export function duration(ms?: number): string {
   return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 < 10 ? '0' : '') + (m % 60) + ' min' : m + ' min';
 }
 
-// Part du contenu déjà vue (0 à 1) : position de reprise d'un film, épisodes vus d'une série.
-function progress(it: Item): number {
-  if (it.type === 'show') return it.leafCount ? (it.viewedLeafCount || 0) / it.leafCount : 0;
-  return it.duration && it.viewOffset ? Math.min(1, it.viewOffset / it.duration) : 0;
+// Part déjà vue (0 à 1) d'un film ou d'un épisode : sa position de reprise sur sa durée. 0 s'il n'est pas entamé, sans durée
+// connue, ou fini (position au-delà de la durée : plus de reprise). Remplit le bouton Reprendre et la barre des vignettes d'épisode.
+export function resumePart(it: Item | null): number {
+  return it && it.duration && it.viewOffset && it.viewOffset > 0 && it.viewOffset < it.duration ? it.viewOffset / it.duration : 0;
+}
+
+// Temps restant affiché dans Reprendre : « reste 18 min », « reste 1 h 05 min » ; sans durée connue, la position « 12:34 ».
+export function remaining(it: Item, off: number): string {
+  if (!it.duration) return clock(off);
+  return 'reste ' + duration(Math.max(60000, it.duration - off));   // même arrondi (minute entamée non comptée) que le bandeau de l'accueil
 }
 
 // Vu : compté vu et pas entamé de nouveau (une reprise en cours propose encore « Marquer vu »).
@@ -56,9 +62,9 @@ export function targetAfterPlay(last: LastPlayed | null): Item | null {
 // Saison dont tous les épisodes sont vus (info absente : non).
 function seasonSeen(s: Item): boolean { return !!s.leafCount && s.viewedLeafCount === s.leafCount; }
 
-// Compteur d’une pastille de saison : « 7/10 vus » (rien si le serveur n’a pas donné le nombre d’épisodes).
+// Nombre d’épisodes, en petit après le nom de l’onglet de saison : « 8 ép. » (rien si le serveur ne l’a pas donné).
 function seasonCount(s: Item): { text: string; cls: string } | null {
-  return s.leafCount ? { text: (s.viewedLeafCount || 0) + '/' + s.leafCount + ' vus', cls: 'count' } : null;
+  return s.leafCount ? { text: s.leafCount + ' ép.', cls: 'count' } : null;
 }
 
 // Position de reprise d'une pastille : « 12:34 » ou « 1:02:10 ».
@@ -90,12 +96,17 @@ export function createDetailPanel(arg: PlexArg, stub: Item, focus?: Item): Panel
   info.appendChild(meta);
   info.appendChild(age);
   info.appendChild(badges);
-  var prog = el(doc, 'plex-prog');
-  var bar = el(doc, 'plex-prog-bar');
-  prog.appendChild(bar);
   var btns = el(doc, 'plex-btns');
-  var play = el(doc, 'plex-play', 'Lire');
-  var restart = el(doc, 'plex-restart', 'Depuis le début');
+  // Lire / Reprendre porte la progression de ce qu'il lit : remplissage + filet ambre (scaleX de la part vue), puis libellé et temps restant.
+  var play = el(doc, 'plex-play');
+  var fill = el(doc, 'plex-fill'), rail = el(doc, 'plex-rail'), playT = el(doc, 'plex-play-t', 'Lire'), playW = el(doc, 'plex-when', '');
+  play.appendChild(fill);
+  play.appendChild(rail);
+  play.appendChild(playT);
+  play.appendChild(playW);
+  var restart = el(doc, 'plex-restart');
+  restart.appendChild(el(doc, 'plex-ic-restart'));
+  restart.appendChild(el(doc, 'plex-restart-t', 'Depuis le début'));
   var mark = el(doc, 'plex-mark', 'Marquer vu');
   btns.appendChild(play);
   var summary = el(doc, 'plex-dsummary', '');
@@ -105,7 +116,7 @@ export function createDetailPanel(arg: PlexArg, stub: Item, focus?: Item): Panel
   var episodesBox = el(doc, 'plex-episodes');
   // Indices de débordement des deux rangées d'une série (chevron à droite tant que des éléments suivent hors de l'écran)
   var seasonsMore = el(doc, 'plex-more plex-seasons-more'), episodesMore = el(doc, 'plex-more plex-episodes-more');
-  var parts = [backdrop, poster, title, info, prog, btns, summary, seasonsBox, epTitle, episodesBox, seasonsMore, episodesMore, msg];
+  var parts = [backdrop, poster, title, info, btns, summary, seasonsBox, epTitle, episodesBox, seasonsMore, episodesMore, msg];
   for (var p = 0; p < parts.length; p++) root.appendChild(parts[p]);
 
   var seasons: Item[] = [], episodes: Item[] = [];
@@ -136,13 +147,14 @@ export function createDetailPanel(arg: PlexArg, stub: Item, focus?: Item): Panel
       age.style.display = a ? '' : 'none';
     }
     summary.textContent = item.summary || '';
-    var r = progress(item);
-    bar.style.transform = 'scaleX(' + r + ')';
-    prog.style.opacity = r > 0 ? '1' : '0';
     var off = resumeAt();
     var ep = stub.type === 'show' ? target : null;
     var se = ep && ep.parentIndex !== undefined && ep.index !== undefined ? ' S' + ep.parentIndex + ' E' + ep.index : '';
-    play.textContent = (off ? 'Reprendre' : 'Lire') + se + (off ? ' · ' + clock(off) : '');
+    // Remplissage = avancement de ce que lit le bouton (l'épisode visé d'une série, jamais la part d'épisodes vus de la série).
+    var sx = 'scaleX(' + (off ? resumePart(playable()) : 0) + ')';
+    if (fill.style.transform !== sx) { fill.style.transform = sx; rail.style.transform = sx; }
+    playT.textContent = (off ? 'Reprendre' : 'Lire') + se;
+    playW.textContent = off ? remaining(playable()!, off) : '';
     // Ordre fixe Lire · Depuis le début · Marquer vu : on rajoute à la fin, Marquer vu est replacé derrière.
     if (off && !restart.parentNode) { btns.appendChild(restart); if (mark.parentNode) btns.appendChild(mark); }
     if (!off && restart.parentNode) { btns.removeChild(restart); if (sel === restart) sel = play; }
@@ -211,7 +223,7 @@ export function createDetailPanel(arg: PlexArg, stub: Item, focus?: Item): Panel
   var seasonList: VirtualList | null = null, episodeList: VirtualList | null = null;
   if (stub.type === 'show') {
     seasonList = createRow({
-      container: seasonsBox, doc: doc, count: 0, itemW: 240, itemH: 84, gap: 24, viewportW: 1400, viewportH: 84, edge: seasonsMore,
+      container: seasonsBox, doc: doc, count: 0, itemW: 240, itemH: 56, gap: 24, viewportW: 1400, viewportH: 56, edge: seasonsMore,
       render: function (i) { return seasons[i] ? { title: seasons[i].title, image: null, selected: !!curSeason && seasons[i].ratingKey === curSeason.ratingKey, done: seasonSeen(seasons[i]), badge: seasonCount(seasons[i]) } : null; },
       onSelect: function (i) { settle(); loadEpisodes(seasons[i]); }
     });
@@ -219,7 +231,7 @@ export function createDetailPanel(arg: PlexArg, stub: Item, focus?: Item): Panel
       container: episodesBox, doc: doc, count: 0, itemW: EPISODE.w, itemH: EPISODE.h + 72, gap: 48, viewportW: 1800, viewportH: EPISODE.h + 72, edge: episodesMore,
       render: function (i) {
         var e = episodes[i];
-        return e ? { title: (e.index ? e.index + '. ' : '') + e.title, image: episodeThumbUrl(c.session, e), done: !!e.viewCount && e.viewCount > 0, progress: progress(e) } : null;
+        return e ? { title: (e.index ? e.index + '. ' : '') + e.title, image: episodeThumbUrl(c.session, e), done: !!e.viewCount && e.viewCount > 0, progress: resumePart(e) } : null;
       },
       onSelect: function (i) { startPlay(episodes[i], RESUME); }
     });
