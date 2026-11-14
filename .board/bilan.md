@@ -1,4 +1,4 @@
-Issue : partiel
+Issue : codé
 
 Fait (commit 040f0aa) : packages/plex/src/ui/detail.ts, packages/plex/src/plex.css, tests/plex-ui.test.mjs.
 - Bug de la barre corrigé : `progress()` (viewedLeafCount/leafCount pour une série) est remplacé par `resumePart()`
@@ -17,10 +17,9 @@ Fait (commit 040f0aa) : packages/plex/src/ui/detail.ts, packages/plex/src/plex.c
 - Aperçu vérifié sur le vrai serveur, en lecture seule (Futurama entamée, Rings of Power jamais vue, Kung Fu Panda
   entamé) : captures fiche-*.png publiées sur la carte.
 
+Sur la Frame : deux essais le 13/11 (≈ 23 h 45, 23 h 50) sans réponse de la TV. Le 14/11 à 13 h 41 : TV joignable,
+install.sh → « install completed » + app présente, launch.sh → « launched ». Recette faite par Stéphane : « tout est OK
+sur la Frame, ombre fluide ». Consigné dans docs/tv-status.md.
+
 Pas fait :
-- Installation sur la Frame : paquet signé (dist/cimaise.wgt, mêmes certificats), mais la TV ne répondait ni au ping
-  ni sur le port 26101 (23 h 45, sans doute en veille). À relancer TV allumée en mode développeur :
-  `CIMAISE_LOCAL_DIR=~/git/cimaise/.local scripts/tizen/install.sh` puis `launch.sh`.
-  Second essai le 13/11 à 23 h 50 : ping 192.168.1.70 sans réponse, port 26101 fermé. Arrêté là, sans boucle.
-- Vérification par Stéphane sur la Frame : à faire (recette sur la carte). Coût à surveiller sur la TV : l'ombre floue
-  du bouton focalisé (box-shadow statique, pas animée).
+- Chiffres de latence du diagnostic non relevés avec ce build (fluidité jugée à l’œil par Stéphane).

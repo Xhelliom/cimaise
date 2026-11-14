@@ -4,6 +4,9 @@ Modèle exact et firmware : à relever en M0.
 
 ## Observé physiquement
 
+- **Fiche Plex « A + progression » : Reprendre se remplit selon l’épisode visé (2026-11-14, build 040f0aa).** Installé par-dessus et lancé par script (voir « Réponse du SDK »). Recette demandée à Stéphane : série entamée (remplissage de Reprendre = épisode visé, y compris après un enchaînement), série non entamée (Lire sans remplissage), film entamé, style des boutons (focus blanc, icônes) et des saisons (onglets texte « N ép. », soulignement ambre), anneau 5 px des épisodes, coût de l’ombre floue au focus. Sa réponse : « **tout est OK sur la Frame, ombre fluide** ».
+  - *Non relevé* : chiffres de latence du diagnostic avec ce build (fluidité jugée à l’œil).
+
 - **Fiche série Plex : « Reprendre » suit l'épisode réellement atteint après un enchaînement (2026-11-13, build 8cd4e79).** Installation faite par l'orchestrateur (voir « Réponse du SDK »). Vérifié par Stéphane sur la Frame : après un enchaînement d'épisodes puis la sortie du lecteur, le bouton de la fiche affiche l'épisode atteint. Sa réponse : « **test OK, le bouton suit l'épisode** ».
   - *Non vérifié séparément sur la TV* (rien dans sa réponse ne le précise) : le cas « épisode fini → Lire l'épisode suivant » et le passage d'une saison à l'autre (saison affichée qui suit). Ces deux cas sont couverts par les tests sur DOM factice (`tests/plex-ui.test.mjs`).
 
@@ -71,6 +74,7 @@ Ce qui a été vu à l'écran ou constaté sur la TV.
 
 ## Réponse du SDK
 
+- **2026-11-13/14, fiche Plex « A + progression » (Frame, build 040f0aa)** : `package.sh apps/tv/dist` → `dist/cimaise.wgt` signé (220 966 o), le 13/11. Deux essais d’installation le 13/11 (≈ 23 h 45 et 23 h 50) : TV injoignable (ping sans réponse, port 26101 fermé). Le 14/11 à 13 h 41 : TV joignable ; `install.sh` → « install completed », `cmd_ret:0`, app `cimaise001` présente dans la liste ; `launch.sh` → « launched ».
 - **2026-11-13, fiche série « Reprendre » (Frame, build 8cd4e79)** : `package.sh apps/tv/dist` → `dist/cimaise.wgt` signé (220 677 o, profil `cimaise`). Deux essais d'installation de ma part à 192.168.1.70 : TV injoignable (ping 100 % de pertes, port 26101 fermé, « failed to connect to remote target »). Installation ensuite par l'orchestrateur : `install.sh` → « install completed », app présente dans la liste.
 - **2026-11-10, reprise des commits Unsplash du 08/11 (Frame, build c11095b : photo demandée après `load`, garde-fou `package.sh`)** : `package.sh apps/tv` (sources) → refusé, « apps/tv/app.js introuvable (index.html le charge) », aucun appel au packager. `package.sh apps/tv/dist` → `dist/cimaise.wgt` signé (220 Ko), `cimaise001.Cimaise`, empreintes des certificats identiques au paquet du 30/10. `install.sh` par-dessus → « install completed » (vd_appinstall, 3,1 s), `cmd_ret:0`, app présente. App non lancée par script.
   - *Observé par Stéphane (10/11, réponses à choix)* : au lancement, « Accueil normal » (pas de chargement infini) ; « Photo et crédit » affichés ; Plex « Toujours relié » (pas de code PIN) ; ligne `fond:` du diagnostic : « par http (https illisible…) », chiffres non recopiés. Un seul lancement constaté ; firstPaint et latence non relevés avec ce build.
