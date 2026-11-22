@@ -7,7 +7,7 @@ import { Panel } from '../../../tv-core/src/router/router';
 import { Key } from '../../../tv-core/src/keys';
 import { createPlayer, OpenOptions, Player, Track } from '../../../tv-core/src/player';
 import { langPrefsFor, LangPrefs, rememberSeries } from '../../../tv-core/src/langprefs';
-import { recordMeasure } from '../../../tv-core/src/diag';
+import { avLog, recordMeasure } from '../../../tv-core/src/diag';
 import { Ctx, el, identityOf, PlexArg, realTimers, RESUME, resolve } from './context';
 
 var HIDE_MS = 4000; // barre de contrôles : masquée après 4 s sans touche
@@ -508,6 +508,10 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
       for (i = 0; i < tracks.length; i++) if (tracks[i].kind === kind && rank-- === 0) return tracks[i];
       return null;
     }
+    // Journal du diagnostic : ce que le plan veut, ce qu'AVPlay propose (index:langue) — pour comparer à ce qu'on entend sur la TV.
+    var seen: string[] = [];
+    for (var n = 0; n < tracks.length; n++) seen.push(tracks[n].kind[0] + tracks[n].index + ':' + (tracks[n].info.language || tracks[n].info.track_lang || '?'));
+    avLog('pistes voulues audio ' + (plan!.audio ? normalizeLang(plan!.audio.languageCode) : '-') + ' sous-titres ' + (plan!.subtitle ? normalizeLang(plan!.subtitle.languageCode) + ' ' + plan!.subtitleMode : '-') + ' ; AVPlay ' + seen.join(' '));
     if (doAudio) {
       var a = avplayTrack('audio', 2, plan!.audio);
       if (a) p.selectTrack('audio', a.index);
