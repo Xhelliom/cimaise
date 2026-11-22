@@ -54,6 +54,8 @@ function makeDoc() {
 }
 const walk = (n, f) => { f(n); n.children.forEach((c) => walk(c, f)); };
 const byClass = (n, cls) => { const o = []; walk(n, (x) => { if (x.classList && x.classList.contains(cls)) o.push(x); }); return o; };
+// Bouton Lire/Reprendre : libellé, puis « · » et le temps restant s'il y en a un (deux boîtes distinctes à l'écran).
+const playBtn = (p) => { const b = byClass(p.el, 'plex-play')[0], w = byClass(b, 'plex-when')[0].textContent; return byClass(b, 'plex-play-t')[0].textContent + (w ? ' · ' + w : ''); };
 const count = (n) => { let k = 0; walk(n, () => k++); return k; };
 const srcs = (n) => ui_imgs(n).map((i) => i.getAttribute('src')).filter(Boolean);
 const ui_imgs = (n) => n.getElementsByTagName('img');
@@ -901,15 +903,15 @@ test('retour de lecture : la fiche film affiche la nouvelle position (Reprendre,
   const movie = { ratingKey: '100', type: 'movie', title: 'Titre de film 1', thumb: '/library/metadata/100/thumb/1700000000' };
   const p = ui.createDetailPanel(d.arg, movie);
   await flush();
-  assert.equal(byClass(p.el, 'plex-play')[0].textContent, 'Lire');
-  const bar = byClass(p.el, 'plex-prog-bar')[0];
+  assert.equal(playBtn(p), 'Lire');
+  const bar = byClass(p.el, 'plex-fill')[0];
   assert.equal(bar.style.transform, 'scaleX(0)');
 
   p.suspend();
   sharedData(d).progressed(movie, 3082192, false);   // moitié de 6164384 ms
   p.resume();
   await flush();
-  assert.equal(byClass(p.el, 'plex-play')[0].textContent, 'Reprendre · 51:22');
+  assert.equal(playBtn(p), 'Reprendre · reste 51 min');
   assert.equal(byClass(p.el, 'plex-restart').length, 1);
   assert.equal(bar.style.transform, 'scaleX(0.5)');
 });
@@ -922,9 +924,9 @@ test('retour de lecture : la position locale s’affiche tout de suite, et le se
   p.suspend();
   sharedData(d).progressed(movie, 600000, false);   // sortie à 10 min ; le serveur répond encore sans position
   p.resume();
-  assert.equal(byClass(p.el, 'plex-play')[0].textContent, 'Reprendre · 10:00', 'sans attendre le serveur');
+  assert.equal(playBtn(p), 'Reprendre · reste 1 h 32 min', 'sans attendre le serveur');
   await flush();
-  assert.equal(byClass(p.el, 'plex-play')[0].textContent, 'Reprendre · 10:00', 'après la réponse du serveur en retard');
+  assert.equal(playBtn(p), 'Reprendre · reste 1 h 32 min', 'après la réponse du serveur en retard');
   assert.ok(reqs(d.arg.http, /\/library\/metadata\/100(\?|$)/) >= 2, 'le serveur est tout de même interrogé');
 });
 
@@ -939,9 +941,9 @@ test('retour de lecture : l’épisode quitté propose « Reprendre » sans atte
   p.suspend();
   sharedData(d).progressed({ ratingKey: '2', type: 'episode', parentRatingKey: '750', grandparentRatingKey: '700' }, 600000, false);
   p.resume();
-  assert.equal(playBtn(p), 'Reprendre S1 E2 · 10:00', 'tout de suite');
+  assert.equal(playBtn(p), 'Reprendre S1 E2 · reste 10 min', 'tout de suite');
   await flush();
-  assert.equal(playBtn(p), 'Reprendre S1 E2 · 10:00', 'après le serveur en retard');
+  assert.equal(playBtn(p), 'Reprendre S1 E2 · reste 10 min', 'après le serveur en retard');
 });
 
 test('retour de lecture : la fiche série recharge les épisodes de la saison courante', async () => {
@@ -1214,7 +1216,6 @@ test('accueil : les images restent chargées sur la rangée précédente (partie
 const SHOW = { ratingKey: '200', type: 'show', title: 'Titre de série 1', thumb: '/library/metadata/200/thumb/1700000000' };
 const SHOW_DECK = { ratingKey: '700', type: 'show', title: 'Titre de série 700' };
 const SHOW_DONE = { ratingKey: '800', type: 'show', title: 'Titre de série 800' };
-const playBtn = (p) => byClass(p.el, 'plex-play')[0].textContent;
 const showDeps = (fixture) => {
   const played = [];
   const routes = fixture ? [[/\/library\/metadata\/(700|800)(\?|$)/, fx(fixture)]] : [];
@@ -1232,7 +1233,7 @@ test('depuis « En cours » : la fiche de la série garde l’épisode visé et 
   assert.equal(d.pushed.length, 1);
   const detail = d.pushed[0];
   await flush();
-  assert.equal(playBtn(detail), 'Reprendre S1 E8 · 10:00');
+  assert.equal(playBtn(detail), 'Reprendre S1 E8 · reste 13 min');
   detail.onKey('enter');
   assert.deepEqual(played.map((i) => i.ratingKey), ['300'], 'l’épisode, jamais la série');
   assert.equal(played[0].type, 'episode');
@@ -1247,9 +1248,9 @@ test('fiche entamée : Reprendre (avec position, focus initial) et Depuis le dé
   const d = deps({ onPlay: (it, ms) => played.push([it.ratingKey, ms]) });
   const movie = { ratingKey: '100', type: 'movie', title: 'Film', duration: 7200000, viewOffset: 3730000 };
   const p = ui.createDetailPanel(d.arg, movie);
-  assert.equal(playBtn(p), 'Reprendre · 1:02:10');
+  assert.equal(playBtn(p), 'Reprendre · reste 57 min');
   assert.equal(restartBtn(p).length, 1);
-  assert.equal(restartBtn(p)[0].textContent, 'Depuis le début');
+  assert.equal(byClass(restartBtn(p)[0], 'plex-restart-t')[0].textContent, 'Depuis le début');
   assert.equal(byClass(p.el, 'plex-play')[0].className, 'plex-play focus', 'focus initial sur Reprendre');
   p.onKey('enter');
   assert.deepEqual(played, [['100', ui.RESUME]], 'intention de reprise : la position vient du serveur');
@@ -1564,7 +1565,7 @@ test('ouverture : saison de l’épisode « à suivre » affichée, épisode pr�
   });
   const p = ui.createDetailPanel(d.arg, SHOW_DECK);
   await flush();
-  assert.equal(playBtn(p), 'Reprendre S2 E15 · 1:00');
+  assert.equal(playBtn(p), 'Reprendre S2 E15 · reste 19 min');
   assert.equal(byClass(p.el, 'plex-play')[0].className, 'plex-play focus', 'focus initial sur le bouton');
   const sel = byClass(byClass(p.el, 'plex-seasons')[0], 'sel');
   assert.equal(sel.length, 1);
@@ -1667,7 +1668,7 @@ test('fiche film entamée : Marquer vu → scrobble, Reprendre disparaît, « En
 
   const p = ui.createDetailPanel(d.arg, film);
   await flush();
-  assert.equal(playBtn(p), 'Reprendre · 10:00');
+  assert.equal(playBtn(p), 'Reprendre · reste 1 h 50 min');
   assert.equal(markBtn(p).textContent, 'Marquer vu');
   p.onKey('right'); p.onKey('right');
   assert.equal(markBtn(p).className, 'plex-mark focus', 'Reprendre · Depuis le début · Marquer vu');
@@ -1679,7 +1680,7 @@ test('fiche film entamée : Marquer vu → scrobble, Reprendre disparaît, « En
   assert.equal(playBtn(p), 'Lire', 'vu : plus de reprise');
   assert.equal(restartBtn(p).length, 0);
   assert.equal(markBtn(p).className, 'plex-mark focus', 'le focus reste sur le bouton');
-  assert.equal(byClass(p.el, 'plex-prog-bar')[0].style.transform, 'scaleX(0)');
+  assert.equal(byClass(p.el, 'plex-fill')[0].style.transform, 'scaleX(0)');
   await flush();
   assert.equal(markBtn(p).textContent, 'Marquer non vu', 'le serveur encore ancien ne l’écrase pas');
 
@@ -1755,6 +1756,7 @@ test('focus homogène : chaque état focalisé du module = anneau blanc net 6 px
   for (const [, sel, body] of rules) {
     if (/\.plex-row:not\(\.on\)|\.plex-episodes:not\(\.on\)/.test(sel)) continue;   // rangée inactive : focus retiré
     if (/plex-set-row\.on \.plex-set-val/.test(sel)) continue;                    // valeur du réglage, pas l'élément focalisé
+    if (/plex-play|plex-restart|plex-mark|plex-seasons|plex-episodes\.on/.test(sel)) continue;   // fiche : maquette « A + progression », testée à part
     assert.match(body, /box-shadow:0 0 0 6px #fff/, sel);
     // la barre du lecteur (curseur dedans) et le repère du clavier (déjà translaté en ligne) n'ont pas de scale
     if (!/plex-pl-track|kb-focus/.test(sel)) assert.match(body, /transform:scale\(1\.06\)/, sel);
@@ -1794,49 +1796,124 @@ test('fiche film : pastilles techniques sous le titre (texte seul), la dernière
 // ---- fiche série : compteur « vus » par saison --------------------------------------------------------------------
 const countOf = (p, re) => { const t = tileByLabel(p, 'plex-seasons', re); const b = byClass(t, 'vbadge'); return b.length ? b[0].textContent : null; };
 
-test('pastilles de saison : « N/M vus » (viewedLeafCount/leafCount), rien sans leafCount', async () => {
+test('onglets de saison : « N ép. » (leafCount) après le nom, rien sans leafCount', async () => {
   const { d } = viewDeps({
     seasonsOf: [season('750', 1, 10, 7), season('751', 2, 3, 0), { ratingKey: '752', type: 'season', index: 3, title: 'Saison 3' }],
     eps: { 750: [episode('1', 1, '750')], 751: [episode('4', 1, '751')] },
   });
   const p = ui.createDetailPanel(d.arg, SHOW_DECK);
   await flush();
-  assert.equal(countOf(p, /^Saison 1$/), '7/10 vus');
-  assert.equal(countOf(p, /^Saison 2$/), '0/3 vus');
+  assert.equal(countOf(p, /^Saison 1$/), '10 ép.');
+  assert.equal(countOf(p, /^Saison 2$/), '3 ép.');
   assert.equal(countOf(p, /^Saison 3$/), null);
   p.destroy();
 });
 
-test('Marquer vu / non vu puis retour de lecture : le compteur de la saison suit (correctif local, puis serveur)', async () => {
+test('Marquer vu / non vu puis retour de lecture : la coche de la saison suit (correctif local, puis serveur)', async () => {
   const { d, state } = viewDeps({
-    ondeck: { ratingKey: '2', type: 'episode', index: 2, parentIndex: 1, parentRatingKey: '750', title: 'Ép 2', duration: 1200000 },
-    seasonsOf: [season('750', 1, 3, 1), season('751', 2, 2, 0)],
-    eps: { 750: [episode('1', 1, '750', { viewCount: 1 }), episode('2', 2, '750'), episode('3', 3, '750')], 751: [] },
+    ondeck: { ratingKey: '3', type: 'episode', index: 3, parentIndex: 1, parentRatingKey: '750', title: 'Ép 3', duration: 1200000 },
+    seasonsOf: [season('750', 1, 3, 2), season('751', 2, 2, 0)],
+    eps: { 750: [episode('1', 1, '750', { viewCount: 1 }), episode('2', 2, '750', { viewCount: 1 }), episode('3', 3, '750')], 751: [] },
   });
   d.arg.http = withMarks(d.arg.http);
+  const done = () => tileByLabel(p, 'plex-seasons', /^Saison 1$/).classList.contains('done');
   const p = ui.createDetailPanel(d.arg, SHOW_DECK);
   await flush();
-  assert.equal(countOf(p, /^Saison 1$/), '1/3 vus');
+  assert.equal(done(), false);
   const seasonsBefore = d.arg.http.calls.filter((c) => /\/700\/children/.test(c.url)).length;
-  state.seasons = [season('750', 1, 3, 2), season('751', 2, 2, 0)];
-  p.onKey('right'); p.onKey('enter');   // Marquer vu (S1 E2)
+  state.seasons = [season('750', 1, 3, 3), season('751', 2, 2, 0)];
+  p.onKey('right'); p.onKey('enter');   // Marquer vu (S1 E3)
   await flush();
-  assert.equal(countOf(p, /^Saison 2$/), '0/2 vus', 'autre saison intacte');
   assert.ok(d.arg.http.calls.filter((c) => /\/700\/children/.test(c.url)).length > seasonsBefore, 'saisons redemandées');
-  assert.equal(countOf(p, /^Saison 1$/), '2/3 vus');
+  assert.equal(done(), true);
+  assert.equal(tileByLabel(p, 'plex-seasons', /^Saison 2$/).classList.contains('done'), false, 'autre saison intacte');
   p.onKey('enter');   // Marquer non vu
-  state.seasons = [season('750', 1, 3, 1), season('751', 2, 2, 0)];
+  state.seasons = [season('750', 1, 3, 2), season('751', 2, 2, 0)];
   await flush();
-  assert.equal(countOf(p, /^Saison 1$/), '1/3 vus');
+  assert.equal(done(), false);
   // retour de lecture : épisode 3 terminé
   p.suspend();
-  state.seasons = [season('750', 1, 3, 2), season('751', 2, 2, 0)];
+  state.seasons = [season('750', 1, 3, 3), season('751', 2, 2, 0)];
   sharedData(d).progressed({ ratingKey: '3', type: 'episode', parentRatingKey: '750', grandparentRatingKey: '700' }, 0, true);
   p.resume();   // le serveur n'a pas encore répondu : seul le correctif local du cache est affiché
-  assert.equal(countOf(p, /^Saison 1$/), '2/3 vus', 'retour : compteur corrigé dès l’affichage');
+  assert.equal(done(), true, 'retour : coche posée dès l’affichage');
   await flush();
-  assert.equal(countOf(p, /^Saison 1$/), '2/3 vus');
+  assert.equal(done(), true);
   p.destroy();
+});
+
+// ---- fiche : progression dans « Reprendre » et style « A + progression » (maquette du 13/11) ----------------------------
+const fillOf = (p) => byClass(p.el, 'plex-fill')[0].style.transform;
+
+test('resumePart : position de reprise sur durée ; 0 sans position, sans durée ou au-delà de la fin', () => {
+  assert.equal(ui.resumePart({ type: 'episode', duration: 1200000, viewOffset: 300000 }), 0.25);
+  assert.equal(ui.resumePart({ type: 'movie', duration: 7200000, viewOffset: 3600000 }), 0.5);
+  assert.equal(ui.resumePart({ type: 'episode', duration: 1200000 }), 0, 'non entamé');
+  assert.equal(ui.resumePart({ type: 'episode', viewOffset: 300000 }), 0, 'durée inconnue');
+  assert.equal(ui.resumePart({ type: 'episode', duration: 1200000, viewOffset: 1200000 }), 0, 'fini');
+  assert.equal(ui.resumePart({ type: 'show', leafCount: 10, viewedLeafCount: 7 }), 0, 'jamais la part d’épisodes vus d’une série');
+  assert.equal(ui.resumePart(null), 0);
+  assert.equal(ui.remaining({ type: 'episode', duration: 1200000 }, 300000), 'reste 15 min');
+  assert.equal(ui.remaining({ type: 'movie', duration: 7200000 }, 3300000), 'reste 1 h 05 min');
+  assert.equal(ui.remaining({ type: 'episode', duration: 1200000 }, 1190000), 'reste 1 min', 'jamais « reste 0 min »');
+  assert.equal(ui.remaining({ type: 'episode' }, 754000), '12:34', 'durée inconnue : la position');
+});
+
+test('fiche série entamée : Reprendre se remplit selon l’épisode visé, pas selon les épisodes vus de la série', async () => {
+  const { d } = viewDeps({
+    ondeck: { ratingKey: '2', type: 'episode', index: 2, parentIndex: 1, parentRatingKey: '750', title: 'Ép 2', duration: 1200000, viewOffset: 900000 },
+    seasonsOf: [season('750', 1, 4, 1)],
+    eps: { 750: [episode('1', 1, '750', { viewCount: 1 }), episode('2', 2, '750', { duration: 1200000, viewOffset: 900000 }), episode('3', 3, '750'), episode('4', 4, '750')] },
+  });
+  const p = ui.createDetailPanel(d.arg, Object.assign({}, SHOW_DECK, { leafCount: 4, viewedLeafCount: 1 }));
+  await flush();
+  assert.equal(playBtn(p), 'Reprendre S1 E2 · reste 5 min');
+  assert.equal(fillOf(p), 'scaleX(0.75)', 'E2 à 15:00 sur 20:00 (pas 1/4 de la série)');
+  assert.equal(byClass(p.el, 'plex-prog').length, 0, 'plus de barre séparée sous le titre');
+  p.destroy();
+});
+
+test('fiche série non entamée : Lire, sans remplissage ni temps restant', async () => {
+  const { d } = viewDeps({
+    seasonsOf: [season('750', 1, 2, 0)],
+    eps: { 750: [episode('1', 1, '750'), episode('2', 2, '750')] },
+  });
+  const p = ui.createDetailPanel(d.arg, SHOW_DECK);
+  await flush();
+  assert.equal(playBtn(p), 'Lire S1 E1');
+  assert.equal(fillOf(p), 'scaleX(0)');
+  assert.equal(byClass(p.el, 'plex-when')[0].textContent, '');
+  p.destroy();
+});
+
+test('fiche film entamé : remplissage = position de reprise du film ; Depuis le début et Marquer vu ont leur icône', () => {
+  const d = deps();
+  const p = ui.createDetailPanel(d.arg, { ratingKey: '100', type: 'movie', title: 'Film', duration: 7200000, viewOffset: 1800000 });
+  assert.equal(fillOf(p), 'scaleX(0.25)');
+  assert.equal(byClass(p.el, 'plex-rail')[0].style.transform, 'scaleX(0.25)');
+  assert.equal(playBtn(p), 'Reprendre · reste 1 h 30 min');
+  assert.equal(byClass(p.el, 'plex-ic-restart').length, 1);
+  p.destroy();
+});
+
+test('style « A + progression » : plus d’aplat ambre, focus blanc sans anneau, onglets de saison, épisodes anneau 5 px', () => {
+  const css = readFileSync('packages/plex/src/plex.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel) => { const m = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((x) => x[1].trim() === sel); assert.ok(m, sel); return m[2]; };
+  const btnFocus = rule('.plex-play.focus,.plex-restart.focus,.plex-mark.focus');
+  assert.match(btnFocus, /background:#fff/);
+  assert.match(btnFocus, /color:#0b0b0d/);
+  assert.match(btnFocus, /transform:scale\(1\.06\)/);
+  assert.doesNotMatch(btnFocus, /0 0 0 6px/);
+  assert.doesNotMatch(rule('.plex-play'), /e5a00d/, 'plus d’aplat ambre plein');
+  assert.match(rule('.plex-play'), /background:rgba\(255,255,255,\.14\)/);
+  assert.match(rule('.plex-play,.plex-restart,.plex-mark'), /height:84px.*border-radius:42px/);
+  assert.match(rule('.plex-fill'), /rgba\(229,160,13,\.3\)/);
+  assert.match(rule('.plex-play.focus .plex-fill'), /rgba\(229,160,13,\.38\)/);
+  assert.match(rule('.plex-rail'), /height:5px/);
+  assert.match(rule('.plex-seasons.on .vtile.focus .vlabel,.plex-seasons.on .vtile.focus .vbadge'), /background:#fff/);
+  assert.match(rule('.plex-seasons .vtile.sel .vlabel,.plex-seasons .vtile.sel .vbadge'), /inset 0 -4px 0 0 #e5a00d/);
+  assert.match(rule('.plex-episodes.on .vtile.focus .vimg'), /box-shadow:0 0 0 5px #fff/);
+  assert.doesNotMatch(css, /\.plex-prog\b/);
 });
 
 // ---- bibliothèque : rangées « En cours » et « Ajoutés récemment » de la section, puis la grille ----------------------
@@ -2114,7 +2191,7 @@ test('retour de lecture après E3→E6 : Reprendre S1 E6 (entamé), puis Lire S1
   const { d, played } = chainShow();
   const p = ui.createDetailPanel(d.arg, SHOW_DECK);
   await flush();
-  assert.equal(playBtn(p), 'Reprendre S1 E3 · 1:00');
+  assert.equal(playBtn(p), 'Reprendre S1 E3 · reste 19 min');
   p.onKey('enter');
   assert.deepEqual(played.map((i) => i.ratingKey), ['3']);
   p.suspend();
@@ -2126,7 +2203,9 @@ test('retour de lecture après E3→E6 : Reprendre S1 E6 (entamé), puis Lire S1
   data.progressed(ep('6', 6, '750'), 300000, false, ep('7', 7, '750'));
   p.resume();
   await flush();
-  assert.equal(playBtn(p), 'Reprendre S1 E6 · 5:00', 'le serveur (encore sur E3) ne l’emporte pas');
+  assert.equal(playBtn(p), 'Reprendre S1 E6 · reste 15 min', 'le serveur (encore sur E3) ne l’emporte pas');
+  assert.equal(byClass(p.el, 'plex-fill')[0].style.transform, 'scaleX(0.25)', 'remplissage = E6 à 5:00 sur 20:00, pas E3');
+  assert.equal(byClass(p.el, 'plex-rail')[0].style.transform, 'scaleX(0.25)');
   p.onKey('down'); p.onKey('down');
   const focused = byClass(byClass(p.el, 'plex-episodes')[0], 'focus');
   assert.ok(/^6\. /.test(byClass(focused[0], 'vlabel')[0].textContent), 'épisode 6 présélectionné');
@@ -2168,5 +2247,5 @@ test('retour de lecture sans lecture notée (échec au lancement) : la fiche gar
   p.suspend();
   p.resume();
   await flush();
-  assert.equal(playBtn(p), 'Reprendre S1 E3 · 1:00');
+  assert.equal(playBtn(p), 'Reprendre S1 E3 · reste 19 min');
 });
