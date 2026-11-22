@@ -21,6 +21,7 @@
 - **Bouton cimaise via HA** — validated 2026-11-08, 1 step
 - **Finitions Plex 2** — validated 2026-11-10, 12 steps
 - **cimaise sur TV2 (Tizen 4)** — validated 2026-11-08, 3 steps
+- **Corrections Plex** — validated 2026-11-22, 2 steps
 
 ## Phase 16 — Retour auto TV Plus
 
@@ -28,21 +29,6 @@ Quand Samsung TV Plus se lance tout seul, cimaise revient ; bouton « Ouvrir cim
 
 ### Lot — Retour auto 1 — cimaise prévient, HA relance (launched, 2 at a time)
 
-- **Home Assistant : relancer cimaise quand TV Plus prend la main (+ bouton « Ouvrir cimaise »)** — backlog
-
-  Côté Home Assistant (http://192.168.1.225:8123, .local/ha.env ; jamais le jeton dans un log ni un commit). Acquis : POST http://<IP Frame>:8001/api/v2/applications/cimaise001.Cimaise (HTTP, sans jeton) rouvre cimaise en < 2 s, sans effet si elle est déjà affichée ; la voie samsungtv_smart play_media redemande l’autorisation à l’écran : ne PAS l’utiliser.
-  À faire, AVEC l’accord de Stéphane avant toute écriture dans HA (lui montrer le YAML) :
-  1) rest_command « cimaise_ouvrir » (YAML de configuration : vérifier d’abord comment on y accède — éditeur de fichiers, SSH, packages — et le DEMANDER à Stéphane ; ne rien supposer) ; script « Ouvrir cimaise » qui l’appelle (créable par l’API de config des scripts si dispo) ; il apparaît dans l’app HA du téléphone (bouton ou widget).
-  2) Automatisation « Retour à cimaise si TV Plus » : déclencheur événement cimaise_hidden avec tvplus=true (événements envoyés par la carte « cimaise prévient Home Assistant… »), délai court (2–3 s), condition : pas d’événement cimaise_visible entre-temps, action : script Ouvrir cimaise. Garde-fou anti-boucle (pas plus de 3 relances en 5 min).
-  3) Point à vérifier : TV qui s’allume directement sur TV Plus sans que cimaise ait tourné (pas d’événement). Regarder si l’entité media_player.samsung_the_frame passe à on au démarrage : si oui, proposer (sans l’activer) une automatisation « TV allumée → ouvrir cimaise après N s » et la documenter.
-  Documenter dans docs/home-button.md (YAML final, sans IP ni jeton : placeholders). Test final avec Stéphane devant la Frame : Home → lancer TV Plus à la main → cimaise revient ; et le bouton du téléphone.
-  
-  Ordre : les étapes 1 et 3 se font tout de suite ; l’automatisation (2) se teste quand la carte « cimaise prévient Home Assistant… » est mergée et installée sur la Frame (la surveiller sur le board, ou l’attendre).
-
-  - [ ] rest_command, script et automatisation en place dans HA avec l’accord de Stéphane
-  - [ ] Sur la Frame : TV Plus lancé → cimaise revient en quelques secondes (vu par Stéphane)
-  - [ ] Bouton « Ouvrir cimaise » utilisable depuis l’app HA
-  - [ ] Cas « TV allumée directement sur TV Plus » vérifié et documenté
 - **cimaise prévient Home Assistant quand elle est masquée (et si TV Plus tourne)** — done
 
   Contexte : docs/home-button.md (« Piste 5 prouvée dans les trois états », « Détecter l’app au premier plan ») ; HA ne voit pas l’app au premier plan, l’API Smart View non plus. Seule cimaise sait qu’elle vient d’être masquée.
@@ -52,50 +38,6 @@ Quand Samsung TV Plus se lance tout seul, cimaise revient ; bouton « Ouvrir cim
   - [x] Événements cimaise_hidden / cimaise_visible reçus dans HA depuis la Frame
   - [x] Champ tvplus juste quand TV Plus a été lancé à la main
   - [x] ≈ 1 Ko, aucune minuterie permanente, rien sans config HA
-
-## Phase 17 — Corrections Plex
-
-Petits défauts vus sur la Frame à l'usage
-
-### Lot — Corrections Plex 1 — Reprendre à jour (launched, one at a time)
-
-- **Fiche série : « Reprendre » doit suivre l épisode réellement atteint après un enchaînement** — done
-
-  Bug vu sur la Frame : sur la fiche d une série, on lance l épisode à reprendre (ex. S1 E3), puis la lecture enchaîne les épisodes suivants (E4, E5, E6). En sortant du lecteur, on revient sur la fiche et le bouton principal affiche toujours « Reprendre S1 E3 » (l épisode d origine) au lieu de l épisode réellement à suivre (E6 ou E7).
-  
-  Piste : packages/plex/src/ui/detail.ts. Au retour de lecture, `resume()` recharge les méta (`loadMeta`) mais l épisode visé `target` n est pas recalculé : `pinned` (épisode imposé par l appelant) et `auto` (passé à false dès la première touche) bloquent le recalcul de l épisode « à suivre ». Au retour du lecteur, il faut reprendre comme cible le dernier épisode lu (ou le suivant s il est fini), d après le serveur (onDeck / viewOffset de la série), et repeindre le bouton. Le lecteur et l enchaînement : packages/plex/src/ui/player.ts, packages/plex/src/playback/next.ts. Vérifier aussi que la saison affichée et le focus de la rangée d épisodes suivent (si on est passé en saison 2).
-  
-  Tester d abord dans l aperçu navigateur avec les mocks, ajouter un test unitaire du recalcul, puis package + install sur la Frame (annoncer l action).
-
-  - [x] Après avoir enchaîné E3→E6 puis quitté le lecteur, le bouton de la fiche affiche l épisode réellement à reprendre (E6 en cours, ou E7 si E6 est fini)
-  - [x] Idem quand l enchaînement change de saison : la saison affichée suit
-  - [x] Test unitaire du recalcul de la cible au retour de lecture
-  - [x] Installé sur la Frame et vérifié par Stéphane
-
-### Lot — Corrections Plex 2 — boutons et progression (launched, one at a time)
-
-- **Fiche Plex : boutons « A + progression » et progression de l épisode à reprendre** — done
-  - after: Fiche série : « Reprendre » doit suivre l épisode réellement atteint après un enchaînement
-
-  Deux demandes de Stéphane (13/11), même fichier, une seule carte.
-  
-  1. BUG barre de progression : sur une fiche série, la barre sous le titre montre la part d épisodes vus de toute la série (`progress(item)` dans packages/plex/src/ui/detail.ts : viewedLeafCount/leafCount pour type show). Elle doit montrer l avancement de l épisode visé par le bouton (`playable()` / `target` : viewOffset/duration) et suivre quand ce bouton change (retour de lecture, autre épisode). S appuie sur le recalcul de `target` déjà fusionné (carte « Reprendre doit suivre l épisode réellement atteint »).
-  
-  2. NOUVEAU STYLE DES BOUTONS, version « A + progression » validée sur maquette (livrable plex-fiche-maquette.html sur cette carte ; ouvrir, choisir « A + progression ») :
-  - Fin de l aplat ambre plein. Boutons pastille 84 px, rayon 42, texte 30 px/500, fond rgba(11,11,13,.35) + anneau intérieur 2px rgba(255,255,255,.22). Bouton principal sans anneau, fond rgba(255,255,255,.14).
-  - Focus : fond blanc, texte #0b0b0d, scale 1.06, ombre douce (plus d anneau blanc de 6px sur ces boutons).
-  - La progression passe DANS « Reprendre » : remplissage ambre rgba(229,160,13,.30) (.38 au focus) + filet ambre 5px en bas, tous deux en transform scaleX(part vue) ; libellé « Reprendre S1 E6 » + « reste 18 min » (300, opacité .7). La barre séparée .plex-prog disparaît (ou ne sert plus qu aux films si plus simple : à toi, mais pas de doublon).
-  - « Depuis le début » et « Marquer vu » gardent leur texte, précédés d une icône CSS (flèche circulaire, coche).
-  - Saisons : onglets texte (plus de pastilles) ; saison affichée en blanc 500 + soulignement ambre 4px ; focus = fond blanc arrondi 12px, texte sombre ; nombre d épisodes en petit après le nom.
-  - Épisodes inchangés sauf : focus anneau blanc 5px.
-  Contraintes Tizen 5 : pas de backdrop-filter ni flou, animations transform/opacity seulement, police Outfit 300/500 existante, aucune image ajoutée. Fichiers : packages/plex/src/ui/detail.ts, packages/plex/src/plex.css (+ test). Ne pas toucher aux autres écrans (lecteur, bibliothèque).
-  
-  Vérifier dans l aperçu avec les mocks (série entamée, série non entamée, film), test unitaire de la part de progression, puis package + install sur la Frame (annoncer l action).
-
-  - [x] Série : le remplissage de Reprendre montre l avancement de l épisode affiché, et suit après un enchaînement
-  - [x] Épisode non entamé : bouton Lire sans remplissage ; film : remplissage = position de reprise du film
-  - [x] Boutons et saisons conformes à la maquette « A + progression » (focus blanc, plus d aplat ambre)
-  - [x] Test unitaire ; installé sur la Frame et vérifié par Stéphane
 
 ## Phase 18 — À revoir plus tard
 
@@ -148,3 +90,38 @@ Pistes annexes, probablement hors de portée ; parquées
   - [ ] Temps de réouverture depuis l’arrière-plan mesuré sur la Frame et consigné dans docs/tv-status.md
   - [ ] Confirmé que la TV garde cimaise en mémoire après lancement d’une autre app (ou constat contraire documenté)
   - [ ] Écart au budget §6 bis (< 0,5 s) indiqué
+
+## Phase 19 — Lecteur Plex
+
+Fiabiliser les pistes audio/sous-titres au lancement, rendre les retours à la ligne des sous-titres, afficher VO/VF dans la barre.
+
+### Lot — Lecteur Plex 1 — pistes, sous-titres, barre VO/VF (planned, one at a time)
+
+- **Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement** — backlog
+
+  Constat (Stéphane) : au lancement d’une lecture, la piste audio et les sous-titres devraient être présélectionnés, et « ça n’a pas l’air de bien fonctionner ». Existant : packages/plex/src/playback/tracks.ts (chooseTracks : modes vo / fr / custom, langue native, piste default, forcée, SRT avant ASS/PGS) appelé par packages/plex/src/playback/decide.ts ; packages/tv-core/src/langprefs. Étape 1 (diagnostic, sans corriger à l’aveugle) : reproduire sur des cas réels du serveur (film VO anglais avec piste FR, série doublée, fichier sans langue, piste forcée) et noter, pour chacun, ce que chooseTracks choisit, ce qu’AVPlay applique réellement (setSelectTrack après prepare ?) et ce que la barre affiche ; consigner l’écart. Étape 2 : corriger la cause trouvée (choix erroné, choix non appliqué par AVPlay, ou préférence ignorée au premier lancement) avec des tests dans tracks/decide. Si le besoin réel est un choix AVANT la lecture (écran de pré-lecture), s’arrêter et le dire : c’est une décision de produit. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane. Touche player.ts : à enchaîner après les cartes sous-titres et barre VO/VF.
+  
+  PRÉCISION de Stéphane (film lancé sur la Frame) : 1) il a coché « anglais » pour l’audio et le film est parti en français → le choix explicite n’est pas appliqué ; 2) le réglage par défaut « VO + sous-titres FR » n’a pas été appliqué non plus (ni audio VO, ni sous-titres FR). Les deux symptômes ensemble suggèrent que le choix de pistes n’arrive pas jusqu’à AVPlay (ou est écrasé après prepare), plus qu’une erreur de chooseTracks. Titre du film à demander à Stéphane pour reproduire.
+  Film de test fourni par Stéphane : « Haunt ».
+
+  - [ ] Cas reproduits et écart consigné dans la carte ou docs/tv-status.md
+  - [ ] Au lancement, la piste audio et les sous-titres choisis par les réglages sont bien ceux appliqués par AVPlay
+  - [ ] Tests ajoutés sur les cas réels, npm run check vert
+- **Lecteur Plex : afficher la langue audio et l’état des sous-titres dans la barre** — backlog
+  - after: Sous-titres Plex : les retours à la ligne sont perdus (mots collés)
+
+  Constat (Stéphane) : quand on lit une vidéo et qu’on fait remonter la barre de contrôles, on ne voit pas d’un coup d’œil si l’on est en VO ou en VF, ni si les sous-titres sont actifs. À faire : dans la barre de contrôles de packages/plex/src/ui/player.ts, rendre visible l’état courant — langue de la piste audio (ex. « VF », « VO », avec codec en discret si utile) et sous-titres (langue ou « désactivés ») — par exemple sur les libellés des boutons Audio et Sous-titres ou en une ligne près du titre. Source : les pistes déjà gérées par packages/plex/src/playback/tracks.ts (trackEntries, normalizeLang) et le choix courant. Légèreté : texte seul, pas d’image, mis à jour à l’ouverture de la barre et au changement de piste, aucune minuterie en plus, animations limitées à transform/opacity. Cette carte touche player.ts comme la carte des retours à la ligne des sous-titres : à enchaîner après elle, pas en parallèle. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
+
+  - [ ] Barre ouverte : la langue audio en cours est lisible sans ouvrir de menu
+  - [ ] Barre ouverte : sous-titres actifs (langue) ou désactivés lisible sans ouvrir de menu
+  - [ ] L’indication suit un changement de piste faite depuis les menus
+  - [ ] Aucune minuterie ni image ajoutée ; npm run check vert
+- **Sous-titres Plex : les retours à la ligne sont perdus (mots collés)** — backlog
+  - after: Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement
+
+  Constat (Stéphane, sur la Frame) : dans le lecteur Plex, les sous-titres sur deux lignes s’affichent sans retour à la ligne, donc deux mots se collent. Cause probable : AVPlay envoie le texte via onsubtitlechange (packages/tv-core/src/player/avplay.ts) et packages/plex/src/ui/player.ts l’affiche en textContent ; les sauts (\n, \r\n, <br>, ou séparateur propre à AVPlay) sont écrasés. À faire : mesurer d’abord ce que reçoit réellement le callback (journaliser le texte brut dans l’écran de diagnostic, avec un épisode connu pour avoir deux lignes), puis rendre le saut : découper sur les séparateurs réellement observés, afficher en lignes séparées sans innerHTML non échappé. Couvrir par un test le découpage. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
+
+  - [ ] Un sous-titre sur deux lignes s’affiche sur deux lignes, sans mots collés
+  - [ ] Un sous-titre d’une ligne est inchangé
+  - [ ] Le texte est affiché échappé (pas de HTML injecté)
+  - [ ] Tests du découpage ajoutés, npm run check vert
