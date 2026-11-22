@@ -44,6 +44,8 @@ export interface Item {
   ratingKey: string; title: string; type: string; thumb?: string; art?: string; summary?: string;
   duration?: number; viewOffset?: number; viewCount?: number; index?: number; leafCount?: number; viewedLeafCount?: number;
   year?: number;
+  // Pays de production (étiquettes en anglais : « United States of America »…), le premier est le principal.
+  Country?: Array<{ tag: string }>;
   // Classification du pays d’origine (PG-13, TV-MA, fr/12…) ; affichée en clair par ageLabel().
   contentRating?: string;
   // Épisodes (onDeck, children) : série et saison parentes.

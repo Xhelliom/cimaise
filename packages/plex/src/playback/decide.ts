@@ -1,6 +1,6 @@
 import { Item, Media, Part, Stream } from '../api/types';
 import { ClientProfile, FRAME_2019_PROFILE, findEntry } from './profile';
-import { chooseTracks, TrackPrefs } from './tracks';
+import { chooseTracks, originFromCountries, TrackPrefs } from './tracks';
 
 export type ReasonCode = 'multi-part' | 'container' | 'video-codec' | 'video-profile' | 'resolution' | 'hdr' | 'audio-codec' | 'subtitle-format';
 export interface Reason { code: ReasonCode; text: string; }
@@ -46,7 +46,7 @@ function evaluate(item: Item, media: Media, mediaIndex: number, opts: DecideOpti
   var part = media.Part![0], reasons: Reason[] = [];
   function add(code: ReasonCode, text: string) { reasons.push({ code: code, text: text }); }
 
-  var tracks = chooseTracks(part.Stream, opts, profile);
+  var tracks = chooseTracks(part.Stream, opts, profile, originFromCountries(item.Country));
   if (opts.audioId !== undefined) tracks.audio = byId(streamsOf(part, 2), opts.audioId) || tracks.audio;
   if (opts.subtitleId === null) tracks.subtitle = null;
   else if (opts.subtitleId !== undefined) tracks.subtitle = byId(streamsOf(part, 3), opts.subtitleId) || tracks.subtitle;

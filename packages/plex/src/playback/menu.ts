@@ -1,7 +1,7 @@
 import { Stream } from '../api/types';
 import { langLabel } from '../../../tv-core/src/langprefs';
 import { ClientProfile, FRAME_2019_PROFILE, findEntry } from './profile';
-import { normalizeLang } from './tracks';
+import { normalizeLang, originalLang } from './tracks';
 import { PlaybackPlan } from './decide';
 
 // Ligne du menu des pistes (touche Haut) : une piste audio, un sous-titre, ou « Sous-titres · Désactivés » (id null).
@@ -34,4 +34,17 @@ export function trackEntries(plan: PlaybackPlan, profile?: ClientProfile): Track
     if (total[l] > 1) { seen[l] = (seen[l] || 0) + 1; out[i].label = l + ' · ' + seen[l]; }
   }
   return out;
+}
+
+// État courant affiché sur les boutons de la barre : audio « VF · FLAC », « VO · Anglais · EAC3 » (VO = langue du pays de production,
+// à défaut piste par défaut du fichier), sous-titres « Français » ou « Désactivés ». '' = flux non détaillés (on garde le libellé nu).
+export function trackState(kind: 'audio' | 'subtitle', plan: PlaybackPlan, origin?: string): string {
+  var s = kind === 'audio' ? plan.audio : plan.subtitle;
+  if (kind === 'subtitle' && !s) return 'Désactivés';
+  if (!s) return '';
+  var code = normalizeLang(s.languageCode), name = langLabel(code), codec = s.codec ? ' · ' + s.codec.toUpperCase() : '';
+  if (kind === 'subtitle') return name + (s.forced ? ' (forcés)' : '');
+  var vo = origin || originalLang(plan.part.Stream);
+  var tag = code === 'fra' ? 'VF' : code && code === vo ? 'VO' : '';
+  return (tag ? tag + (tag === 'VO' ? ' · ' + name : '') : name) + codec;
 }

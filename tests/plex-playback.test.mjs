@@ -864,3 +864,56 @@ test('pastilles : réglages de langue du lecteur pris en compte ; aucune sans pi
   ['spa', 'deu', 'ita'].forEach((l, i) => many.Media[0].Part[0].Stream.push({ id: 900 + i, streamType: 3, codec: 'srt', languageCode: l }));
   assert.ok(pb.techBadges(many, {}).labels.indexOf('Sous-titres EN · FR · ES +2') >= 0);
 });
+
+// --- Présélection : cas réels du serveur (Haunt, 2019) ----------------------------------------------------------
+// Pistes relevées sur le serveur : anglais en 1re piste (« selected » côté Plex), français marqué « default » par le fichier.
+const HAUNT = [
+  { id: 116205, streamType: 2, codec: 'eac3', languageCode: 'eng', selected: true },
+  { id: 116206, streamType: 2, codec: 'eac3', languageCode: 'fra', default: true },
+  { id: 116207, streamType: 3, codec: 'srt', languageCode: 'fra' },
+  { id: 116208, streamType: 3, codec: 'srt', languageCode: 'fra', default: true, selected: true },
+  { id: 116209, streamType: 3, codec: 'srt', languageCode: 'eng' },
+];
+const hauntItem = (country) => ({ ratingKey: '32368', title: 'Haunt', type: 'movie', Country: country,
+  Media: [{ container: 'mkv', videoCodec: 'hevc', audioCodec: 'eac3', width: 1920, height: 1080, Part: [{ id: 1, key: '/p', container: 'mkv', Stream: [{ id: 1, streamType: 1, codec: 'hevc', bitDepth: 8 }, ...HAUNT] }] }] });
+const US = [{ tag: 'United States of America' }];
+
+test('Haunt (film américain, français « default ») : le réglage par défaut VO + sous-titres FR donne audio eng + sous-titres fra', () => {
+  const plan = pb.decidePlayback(hauntItem(US), {});
+  assert.equal(plan.audio.languageCode, 'eng', 'VO = pays de production, pas le drapeau « default »');
+  assert.equal(plan.subtitle.languageCode, 'fra');
+  assert.equal(plan.subtitle.id, 116207, 'sous-titre complet non forcé, sans l’indicateur « default » du fichier');
+});
+
+test('Haunt : mode personnalisé « anglais » → audio eng sans sous-titres ; choix explicite eng + fra respecté', () => {
+  const custom = pb.decidePlayback(hauntItem(US), { mode: 'custom', audioList: ['eng'], subList: ['fra'] });
+  assert.equal(custom.audio.id, 116205);
+  assert.equal(custom.subtitle, null, 'l’audio est dans la liste : pas de sous-titres');
+  const explicit = pb.decidePlayback(hauntItem(US), { audioLang: 'eng', subLang: 'fra' });
+  assert.deepEqual([explicit.audio.id, explicit.subtitle.id], [116205, 116207]);
+});
+
+test('Haunt : mode doublé → audio français sans sous-titres ; Ma langue = anglais → VO eng sans sous-titres', () => {
+  const fr = pb.decidePlayback(hauntItem(US), { mode: 'fr' });
+  assert.deepEqual([fr.audio.languageCode, fr.subtitle], ['fra', null]);
+  const en = pb.decidePlayback(hauntItem(US), { native: 'eng' });
+  assert.deepEqual([en.audio.languageCode, en.subtitle], ['eng', null]);
+});
+
+test('origine : pays inconnu ou sans piste dans cette langue → repli sur la piste « default » (comportement d’avant)', () => {
+  assert.equal(pb.decidePlayback(hauntItem(undefined), {}).audio.languageCode, 'fra');
+  assert.equal(pb.decidePlayback(hauntItem([{ tag: 'Belgium' }]), {}).audio.languageCode, 'fra');
+  assert.equal(pb.decidePlayback(hauntItem([{ tag: 'Japan' }]), {}).audio.languageCode, 'fra', 'aucune piste jpn : repli');
+  assert.equal(pb.decidePlayback(hauntItem([{ tag: 'France' }]), {}).audio.languageCode, 'fra');
+  assert.equal(pb.originFromCountries([{ tag: 'United Kingdom' }, { tag: 'France' }]), 'eng', 'le pays principal décide');
+});
+
+test('trackState : état courant audio (VF / VO + codec) et sous-titres (langue / Désactivés)', () => {
+  const st = (id, type, lang, codec, extra) => Object.assign({ id, streamType: type, languageCode: lang, codec }, extra);
+  const streams = [st(1, 2, 'eng', 'eac3', { default: true }), st(2, 2, 'fra', 'ac3'), st(3, 3, 'fra', 'srt')];
+  const mk = (audio, subtitle) => ({ audio, subtitle, part: { Stream: streams } });
+  assert.equal(pb.trackState('audio', mk(streams[1], null), 'eng'), 'VF · AC3');
+  assert.equal(pb.trackState('audio', mk(streams[0], null), 'eng'), 'VO · Anglais · EAC3');
+  assert.equal(pb.trackState('subtitle', mk(streams[0], null)), 'Désactivés');
+  assert.equal(pb.trackState('subtitle', mk(streams[0], streams[2])), 'Français');
+});

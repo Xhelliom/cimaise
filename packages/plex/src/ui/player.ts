@@ -1,5 +1,5 @@
 import { Abortable, Item } from '../api/types';
-import { bifFrameAt, findNextEpisode, inSpan, Markers, Span, parseMarkers, Bif, decidePlayback, hasPreviewIndex, loadBif, directPlaybackUrl, newTranscodeSession, normalizeLang, PlaybackPlan, requestSubtitleSidecar, requestTranscode, stopTranscode, subtitleUrl, trackEntries, TrackEntry } from '../playback';
+import { bifFrameAt, findNextEpisode, inSpan, Markers, Span, parseMarkers, Bif, decidePlayback, hasPreviewIndex, loadBif, directPlaybackUrl, newTranscodeSession, normalizeLang, PlaybackPlan, requestSubtitleSidecar, requestTranscode, stopTranscode, subtitleUrl, trackEntries, trackState, originFromCountries, TrackEntry } from '../playback';
 import { getMetadata } from '../api/library';
 import { xhrBinary, xhrHttp } from '../api/xhr';
 import { createProgress, Progress } from '../progress';
@@ -7,7 +7,7 @@ import { Panel } from '../../../tv-core/src/router/router';
 import { Key } from '../../../tv-core/src/keys';
 import { createPlayer, OpenOptions, Player, Track } from '../../../tv-core/src/player';
 import { langPrefsFor, LangPrefs, rememberSeries } from '../../../tv-core/src/langprefs';
-import { recordMeasure } from '../../../tv-core/src/diag';
+import { avLog, recordMeasure } from '../../../tv-core/src/diag';
 import { Ctx, el, identityOf, PlexArg, realTimers, RESUME, resolve } from './context';
 
 var HIDE_MS = 4000; // barre de contrôles : masquée après 4 s sans touche
@@ -33,9 +33,16 @@ function trackLabel(t: Track): string {
   return (t.kind === 'audio' ? 'Audio' : 'Sous-titres') + ' · ' + (lang ? String(lang) : 'piste ' + t.index);
 }
 
-// Texte d'un événement AVPlay : balises HTML (<i>) et codes de style ASS/SSA ({\an8}) retirés, retours à la ligne gardés.
+// Texte d'un événement AVPlay : sauts de ligne normalisés en \n (\r\n, \r, <br>, \N et \n littéraux d'ASS, U+2028/2029), puis balises HTML (<i>)
+// et codes de style ASS/SSA ({\an8}) retirés. Le résultat est posé en textContent (jamais innerHTML) avec white-space:pre-line : aucun HTML injecté.
 export function cleanSubtitle(text: string): string {
-  return String(text || '').replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\r/g, '').replace(/^\s+|\s+$/g, '');
+  return String(text || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/\\[Nn]/g, '\n')
+    .replace(/\r\n|\r|\u2028|\u2029|\u0085/g, '\n')
+    .replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '')
+    .replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n')
+    .replace(/^\s+|\s+$/g, '');
 }
 
 interface Choice { label: string; apply(): void; }
@@ -192,10 +199,15 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     return sign + Math.floor(sec / 60) + ' min' + (sec % 60 ? ' ' + two(sec % 60) : '');
   }
 
+  // Libellé de bouton + état courant (relu à chaque peinture de la barre : ouverture, changement de piste).
+  function stateLabel(base: string, kind: 'audio' | 'subtitle'): string {
+    var t = plan && plan.part.Stream && plan.part.Stream.length ? trackState(kind, plan, originFromCountries(full.Country)) : '';
+    return t ? base + ' · ' + t : base;
+  }
   var ctlDefs: Array<{ label(): string; run(): void }> = [
     { label: function () { return ''; }, run: function () { if (paused) resume(); else pause(); } },
-    { label: function () { return 'Audio'; }, run: function () { openMenu('audio'); } },
-    { label: function () { return 'Sous-titres'; }, run: function () { openMenu('subtitle'); } }
+    { label: function () { return stateLabel('Audio', 'audio'); }, run: function () { openMenu('audio'); } },
+    { label: function () { return stateLabel('Sous-titres', 'subtitle'); }, run: function () { openMenu('subtitle'); } }
   ];
   // Boutons de la barre : « Épisode suivant » s'ajoute pour un épisode qui en a un.
   function ctlList(): Array<{ label(): string; run(): void }> {
@@ -269,12 +281,14 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     subsOn = on;
     if (player) player.setSubtitlesVisible(on);
   }
+  var subLogged = 0;
   function clearSub(): void {
     if (subTimer !== null) { timers.clearTimeout(subTimer); subTimer = null; }
     sub.textContent = '';
   }
   function showSub(text: string, durationMs: number): void {
     if (closed || !subsOn || mode !== 'play') return;
+    if (subLogged < 6 && /[\r\n<\\\u2028\u2029]/.test(String(text))) { subLogged++; avLog('sous-titre brut ' + JSON.stringify(String(text))); }
     var t = cleanSubtitle(text);
     if (subTimer !== null) { timers.clearTimeout(subTimer); subTimer = null; }
     sub.textContent = t;
@@ -508,6 +522,10 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
       for (i = 0; i < tracks.length; i++) if (tracks[i].kind === kind && rank-- === 0) return tracks[i];
       return null;
     }
+    // Journal du diagnostic : ce que le plan veut, ce qu'AVPlay propose (index:langue) — pour comparer à ce qu'on entend sur la TV.
+    var seen: string[] = [];
+    for (var n = 0; n < tracks.length; n++) seen.push(tracks[n].kind[0] + tracks[n].index + ':' + (tracks[n].info.language || tracks[n].info.track_lang || '?'));
+    avLog('pistes voulues audio ' + (plan!.audio ? normalizeLang(plan!.audio.languageCode) : '-') + ' sous-titres ' + (plan!.subtitle ? normalizeLang(plan!.subtitle.languageCode) + ' ' + plan!.subtitleMode : '-') + ' ; AVPlay ' + seen.join(' '));
     if (doAudio) {
       var a = avplayTrack('audio', 2, plan!.audio);
       if (a) p.selectTrack('audio', a.index);
@@ -703,6 +721,7 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     if (cur.mode === 'direct' && next.mode === 'direct' && next.mediaIndex === cur.mediaIndex && cur.subtitleMode !== 'external' && next.subtitleMode !== 'external' && cur.subtitleMode !== 'converted' && next.subtitleMode !== 'converted') {
       applyTracks(p, e.kind === 'audio', e.kind === 'subtitle');
       modeLine.textContent = next.reason;
+      if (barOpen) paintCtl();
       return;
     }
     relaunch(p.getPosition());

@@ -40,10 +40,24 @@ function inLang(pool: Stream[], lang: string): Stream[] {
   return out;
 }
 
+// Langue d'origine déduite du pays de production principal (étiquette Plex en anglais). Table volontairement courte : seuls les pays
+// dont la langue de production est sans ambiguïté ; Belgique, Canada, Suisse… absents → '' (on retombe sur originalLang).
+var COUNTRY_LANG: { [k: string]: string } = {
+  'United States of America': 'eng', 'United Kingdom': 'eng', 'Australia': 'eng', 'New Zealand': 'eng', 'Ireland': 'eng',
+  'France': 'fra', 'Germany': 'deu', 'Italy': 'ita', 'Spain': 'spa', 'Japan': 'jpn', 'South Korea': 'kor', 'China': 'zho',
+  'Russia': 'rus', 'Brazil': 'por', 'Portugal': 'por'
+};
+export function originFromCountries(countries: Array<{ tag: string }> | undefined): string {
+  var t = countries && countries.length ? countries[0].tag : '';
+  return t && COUNTRY_LANG.hasOwnProperty(t) ? COUNTRY_LANG[t] : '';
+}
+
 // Version originale : Plex ne donne PAS la langue d'origine d'un média (vérifié sur le serveur : la fiche n'a que « Country »,
 // les pistes n'ont que leur langue et « default »). On prend donc la piste audio marquée « default » dans le fichier (celle que le
 // muxeur a désignée, presque toujours la VO), à défaut la première piste. Limite : un fichier dont la piste par défaut est un doublage
-// (ou sans indicateur, avec le doublage en premier) donne un faux « VO ». '' = langue inconnue.
+// (ou sans indicateur, avec le doublage en premier) donne un faux « VO » : constaté sur la bibliothèque, où 35 films américains ont le
+// français en première piste ET « default ». chooseTracks préfère donc le pays de production (origin) quand cette langue est présente.
+// '' = langue inconnue.
 export function originalLang(streams: Stream[] | undefined): string {
   var audios = ofType(streams, 2), i: number;
   for (i = 0; i < audios.length; i++) if (audios[i].default) return normalizeLang(audios[i].languageCode);
@@ -57,11 +71,13 @@ export function originalLang(streams: Stream[] | undefined): string {
 // Pour chaque langue : piste complète (lisible en direct d'abord : SRT avant ASS/PGS/VobSub, sans la version malentendants,
 // interne avant externe), puis forcée. Aucune trouvée (ou aucune voulue) : la piste « forcée » de la langue de l'audio, s'il y en a une.
 // Les indicateurs « default » et « selected » des sous-titres sont ignorés : ils reflètent le fichier ou le dernier choix de l'appareil précédent.
-export function chooseTracks(streams: Stream[] | undefined, prefs: TrackPrefs, profile?: ClientProfile): Tracks {
+export function chooseTracks(streams: Stream[] | undefined, prefs: TrackPrefs, profile?: ClientProfile, origin?: string): Tracks {
   var p = profile || FRAME_2019_PROFILE;
   var mode = prefs.mode === 'fr' || prefs.mode === 'custom' ? prefs.mode : 'vo';
   var mine = normalizeLang(prefs.native) || 'fra';
   var audios = ofType(streams, 2), vo = originalLang(streams), pool: Stream[] = [], i: number;
+  // Langue d'origine donnée par le pays de production : prime sur le drapeau « default » si une piste audio l'a.
+  if (origin && inLang(audios, normalizeLang(origin)).length) vo = normalizeLang(origin);
   var score = function (s: Stream) { return (findEntry(p.audio, s.codec) ? 2 : 0) + (s.default ? 1 : 0); };
   var wants: string[] = [];
   if (prefs.audioLang) wants = [normalizeLang(prefs.audioLang)];

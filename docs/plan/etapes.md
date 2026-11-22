@@ -21,23 +21,8 @@
 - **Bouton cimaise via HA** — validated 2026-11-08, 1 step
 - **Finitions Plex 2** — validated 2026-11-10, 12 steps
 - **cimaise sur TV2 (Tizen 4)** — validated 2026-11-08, 3 steps
+- **Retour auto TV Plus** — validated 2026-11-22, 1 step
 - **Corrections Plex** — validated 2026-11-22, 2 steps
-
-## Phase 16 — Retour auto TV Plus
-
-Quand Samsung TV Plus se lance tout seul, cimaise revient ; bouton « Ouvrir cimaise » dans l’app HA
-
-### Lot — Retour auto 1 — cimaise prévient, HA relance (launched, 2 at a time)
-
-- **cimaise prévient Home Assistant quand elle est masquée (et si TV Plus tourne)** — done
-
-  Contexte : docs/home-button.md (« Piste 5 prouvée dans les trois états », « Détecter l’app au premier plan ») ; HA ne voit pas l’app au premier plan, l’API Smart View non plus. Seule cimaise sait qu’elle vient d’être masquée.
-  À faire dans cimaise (packages/tv-core ou launcher, là où l’app gère déjà visibilitychange) : à la mise en arrière-plan (document.hidden → true), envoyer UN événement à Home Assistant (POST /api/events/cimaise_hidden, jeton HA déjà présent dans la config locale, .local/ha.env, jamais dans un log) avec : l’horodatage, et la liste des apps lancées vue par tizen.application.getAppsContext() réduite à un booléen tvplus (IDs de TV Plus relevés : com.samsung.tv.tvPlusDeeplinker, com.samsung.tv.tvplus — À RELIRE dans applist) et à quelques IDs utiles (netflix, youtube, plex) ; au retour au premier plan, un événement cimaise_visible. ATTENTION : la page peut être gelée dès qu’elle est masquée : utiliser navigator.sendBeacon si disponible (Chromium 63 oui), sinon XHR synchrone courte ; mesurer sur la Frame si l’événement part (le voir dans HA : Outils de développement → Événements, écouter cimaise_hidden). Tenir compte que TV Plus peut ne démarrer qu’APRÈS l’événement : envoyer aussi un 2e événement ~3 s plus tard si la page tourne encore (sinon le documenter).
-  Coût : ≈ 1 Ko de JS, aucune minuterie permanente. Sans config HA : rien. Tests unitaires. Package+install sur la Frame (ANNONCÉ), puis vérifier avec Stéphane dans HA que les événements arrivent (Home → Smart Hub, lancer TV Plus à la main). Ne pas toucher HA (autre carte).
-
-  - [x] Événements cimaise_hidden / cimaise_visible reçus dans HA depuis la Frame
-  - [x] Champ tvplus juste quand TV Plus a été lancé à la main
-  - [x] ≈ 1 Ko, aucune minuterie permanente, rien sans config HA
 
 ## Phase 18 — À revoir plus tard
 
@@ -95,33 +80,33 @@ Pistes annexes, probablement hors de portée ; parquées
 
 Fiabiliser les pistes audio/sous-titres au lancement, rendre les retours à la ligne des sous-titres, afficher VO/VF dans la barre.
 
-### Lot — Lecteur Plex 1 — pistes, sous-titres, barre VO/VF (planned, one at a time)
+### Lot — Lecteur Plex 1 — pistes, sous-titres, barre VO/VF (launched, one at a time)
 
-- **Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement** — backlog
+- **Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement** — done
 
   Constat (Stéphane) : au lancement d’une lecture, la piste audio et les sous-titres devraient être présélectionnés, et « ça n’a pas l’air de bien fonctionner ». Existant : packages/plex/src/playback/tracks.ts (chooseTracks : modes vo / fr / custom, langue native, piste default, forcée, SRT avant ASS/PGS) appelé par packages/plex/src/playback/decide.ts ; packages/tv-core/src/langprefs. Étape 1 (diagnostic, sans corriger à l’aveugle) : reproduire sur des cas réels du serveur (film VO anglais avec piste FR, série doublée, fichier sans langue, piste forcée) et noter, pour chacun, ce que chooseTracks choisit, ce qu’AVPlay applique réellement (setSelectTrack après prepare ?) et ce que la barre affiche ; consigner l’écart. Étape 2 : corriger la cause trouvée (choix erroné, choix non appliqué par AVPlay, ou préférence ignorée au premier lancement) avec des tests dans tracks/decide. Si le besoin réel est un choix AVANT la lecture (écran de pré-lecture), s’arrêter et le dire : c’est une décision de produit. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane. Touche player.ts : à enchaîner après les cartes sous-titres et barre VO/VF.
   
   PRÉCISION de Stéphane (film lancé sur la Frame) : 1) il a coché « anglais » pour l’audio et le film est parti en français → le choix explicite n’est pas appliqué ; 2) le réglage par défaut « VO + sous-titres FR » n’a pas été appliqué non plus (ni audio VO, ni sous-titres FR). Les deux symptômes ensemble suggèrent que le choix de pistes n’arrive pas jusqu’à AVPlay (ou est écrasé après prepare), plus qu’une erreur de chooseTracks. Titre du film à demander à Stéphane pour reproduire.
   Film de test fourni par Stéphane : « Haunt ».
 
-  - [ ] Cas reproduits et écart consigné dans la carte ou docs/tv-status.md
-  - [ ] Au lancement, la piste audio et les sous-titres choisis par les réglages sont bien ceux appliqués par AVPlay
-  - [ ] Tests ajoutés sur les cas réels, npm run check vert
-- **Lecteur Plex : afficher la langue audio et l’état des sous-titres dans la barre** — backlog
+  - [x] Cas reproduits et écart consigné dans la carte ou docs/tv-status.md
+  - [x] Au lancement, la piste audio et les sous-titres choisis par les réglages sont bien ceux appliqués par AVPlay
+  - [x] Tests ajoutés sur les cas réels, npm run check vert
+- **Lecteur Plex : afficher la langue audio et l’état des sous-titres dans la barre** — done
   - after: Sous-titres Plex : les retours à la ligne sont perdus (mots collés)
 
   Constat (Stéphane) : quand on lit une vidéo et qu’on fait remonter la barre de contrôles, on ne voit pas d’un coup d’œil si l’on est en VO ou en VF, ni si les sous-titres sont actifs. À faire : dans la barre de contrôles de packages/plex/src/ui/player.ts, rendre visible l’état courant — langue de la piste audio (ex. « VF », « VO », avec codec en discret si utile) et sous-titres (langue ou « désactivés ») — par exemple sur les libellés des boutons Audio et Sous-titres ou en une ligne près du titre. Source : les pistes déjà gérées par packages/plex/src/playback/tracks.ts (trackEntries, normalizeLang) et le choix courant. Légèreté : texte seul, pas d’image, mis à jour à l’ouverture de la barre et au changement de piste, aucune minuterie en plus, animations limitées à transform/opacity. Cette carte touche player.ts comme la carte des retours à la ligne des sous-titres : à enchaîner après elle, pas en parallèle. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
 
-  - [ ] Barre ouverte : la langue audio en cours est lisible sans ouvrir de menu
-  - [ ] Barre ouverte : sous-titres actifs (langue) ou désactivés lisible sans ouvrir de menu
-  - [ ] L’indication suit un changement de piste faite depuis les menus
-  - [ ] Aucune minuterie ni image ajoutée ; npm run check vert
-- **Sous-titres Plex : les retours à la ligne sont perdus (mots collés)** — backlog
+  - [x] Barre ouverte : la langue audio en cours est lisible sans ouvrir de menu
+  - [x] Barre ouverte : sous-titres actifs (langue) ou désactivés lisible sans ouvrir de menu
+  - [x] L’indication suit un changement de piste faite depuis les menus
+  - [x] Aucune minuterie ni image ajoutée ; npm run check vert
+- **Sous-titres Plex : les retours à la ligne sont perdus (mots collés)** — done
   - after: Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement
 
   Constat (Stéphane, sur la Frame) : dans le lecteur Plex, les sous-titres sur deux lignes s’affichent sans retour à la ligne, donc deux mots se collent. Cause probable : AVPlay envoie le texte via onsubtitlechange (packages/tv-core/src/player/avplay.ts) et packages/plex/src/ui/player.ts l’affiche en textContent ; les sauts (\n, \r\n, <br>, ou séparateur propre à AVPlay) sont écrasés. À faire : mesurer d’abord ce que reçoit réellement le callback (journaliser le texte brut dans l’écran de diagnostic, avec un épisode connu pour avoir deux lignes), puis rendre le saut : découper sur les séparateurs réellement observés, afficher en lignes séparées sans innerHTML non échappé. Couvrir par un test le découpage. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
 
-  - [ ] Un sous-titre sur deux lignes s’affiche sur deux lignes, sans mots collés
-  - [ ] Un sous-titre d’une ligne est inchangé
-  - [ ] Le texte est affiché échappé (pas de HTML injecté)
-  - [ ] Tests du découpage ajoutés, npm run check vert
+  - [x] Un sous-titre sur deux lignes s’affiche sur deux lignes, sans mots collés
+  - [x] Un sous-titre d’une ligne est inchangé
+  - [x] Le texte est affiché échappé (pas de HTML injecté)
+  - [x] Tests du découpage ajoutés, npm run check vert
