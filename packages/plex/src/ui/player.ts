@@ -1,5 +1,5 @@
 import { Abortable, Item } from '../api/types';
-import { bifFrameAt, findNextEpisode, inSpan, Markers, Span, parseMarkers, Bif, decidePlayback, hasPreviewIndex, loadBif, directPlaybackUrl, newTranscodeSession, normalizeLang, PlaybackPlan, requestSubtitleSidecar, requestTranscode, stopTranscode, subtitleUrl, trackEntries, TrackEntry } from '../playback';
+import { bifFrameAt, findNextEpisode, inSpan, Markers, Span, parseMarkers, Bif, decidePlayback, hasPreviewIndex, loadBif, directPlaybackUrl, newTranscodeSession, normalizeLang, PlaybackPlan, requestSubtitleSidecar, requestTranscode, stopTranscode, subtitleUrl, trackEntries, trackState, originFromCountries, TrackEntry } from '../playback';
 import { getMetadata } from '../api/library';
 import { xhrBinary, xhrHttp } from '../api/xhr';
 import { createProgress, Progress } from '../progress';
@@ -199,10 +199,15 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     return sign + Math.floor(sec / 60) + ' min' + (sec % 60 ? ' ' + two(sec % 60) : '');
   }
 
+  // Libellé de bouton + état courant (relu à chaque peinture de la barre : ouverture, changement de piste).
+  function stateLabel(base: string, kind: 'audio' | 'subtitle'): string {
+    var t = plan && plan.part.Stream && plan.part.Stream.length ? trackState(kind, plan, originFromCountries(full.Country)) : '';
+    return t ? base + ' · ' + t : base;
+  }
   var ctlDefs: Array<{ label(): string; run(): void }> = [
     { label: function () { return ''; }, run: function () { if (paused) resume(); else pause(); } },
-    { label: function () { return 'Audio'; }, run: function () { openMenu('audio'); } },
-    { label: function () { return 'Sous-titres'; }, run: function () { openMenu('subtitle'); } }
+    { label: function () { return stateLabel('Audio', 'audio'); }, run: function () { openMenu('audio'); } },
+    { label: function () { return stateLabel('Sous-titres', 'subtitle'); }, run: function () { openMenu('subtitle'); } }
   ];
   // Boutons de la barre : « Épisode suivant » s'ajoute pour un épisode qui en a un.
   function ctlList(): Array<{ label(): string; run(): void }> {
@@ -716,6 +721,7 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     if (cur.mode === 'direct' && next.mode === 'direct' && next.mediaIndex === cur.mediaIndex && cur.subtitleMode !== 'external' && next.subtitleMode !== 'external' && cur.subtitleMode !== 'converted' && next.subtitleMode !== 'converted') {
       applyTracks(p, e.kind === 'audio', e.kind === 'subtitle');
       modeLine.textContent = next.reason;
+      if (barOpen) paintCtl();
       return;
     }
     relaunch(p.getPosition());
