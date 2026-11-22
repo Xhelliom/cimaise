@@ -1279,3 +1279,19 @@ test('sous-titres : ASS → lecture directe, décision sidecar puis URL du SRT c
   assert.ok(s.player.url.startsWith(SERVER.uri + '/library/parts/'), 'vidéo en lecture directe : ' + s.player.url);
   assert.ok(s.player.openOpts.subtitleUrl.startsWith(SERVER.uri + '/library/streams/777?'), String(s.player.openOpts.subtitleUrl));
 });
+
+test('sous-titres : deux lignes gardent leur saut quel que soit le séparateur d’AVPlay, texte jamais interprété comme HTML', async () => {
+  const s = await playing('mkv-h264-ac3-pgs', {});
+  s.player.ready();
+  const cases = [
+    ['a\nb', 'a\nb'], ['a\r\nb', 'a\nb'], ['a\rb', 'a\nb'], ['a<br>b', 'a\nb'], ['a<br/>b', 'a\nb'], ['a<BR />b', 'a\nb'],
+    ['a\\Nb', 'a\nb'], ['a\\nb', 'a\nb'], ['a b', 'a\nb'], ['<i>a</i>\r\n<i>b</i>', 'a\nb'],
+    ['a \n b', 'a\nb'], ['seule ligne', 'seule ligne'], ['{\\an8}haut', 'haut']
+  ];
+  for (const [raw, want] of cases) {
+    s.player.events.onSubtitle(raw, 1000);
+    assert.equal(subLine(s.panel).textContent, want, JSON.stringify(raw));
+  }
+  s.player.events.onSubtitle('x &lt;b&gt; "q" 1 < 2', 1000);
+  assert.equal(subLine(s.panel).textContent, 'x &lt;b&gt; "q" 1 < 2', 'texte posé tel quel, pas d’entités ni de HTML');
+});

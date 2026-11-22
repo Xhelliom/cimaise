@@ -1,11 +1,6 @@
-Issue : partiel
+Issue : codé
 
-**Fait**
-- Diagnostic sur le serveur réel (Haunt + 130 films à plusieurs pistes audio) : la VO était déduite du drapeau `default` du fichier ; pour Haunt et 35 films américains c'est le français → le réglage par défaut « VO + sous-titres FR » donnait audio fra sans sous-titres.
-- Correctif : la VO vient du pays de production (`Country`) quand une piste audio dans cette langue existe, sinon ancien repli (`tracks.ts`, `decide.ts`, type `Item.Country`).
-- 4 tests sur les pistes réelles de Haunt (défaut, personnalisé, explicite, doublé, Ma langue, replis). `npm run check` vert (821 tests).
-- Journal AVPlay (touche 0) : pistes voulues vs pistes proposées par AVPlay avant `setSelectTrack`. Écart consigné dans `docs/tv-status.md`.
-
-**Pas fait / pourquoi**
-- « anglais coché → film en français » : `chooseTracks` rend eng pour un choix explicite ou personnalisé. Cause AVPlay (piste jugée déjà active et non réappliquée) non démontrable sans la Frame ; rien corrigé à l'aveugle. À vérifier par Stéphane avec le nouveau journal. Si c'était « Ma langue = anglais » en mode VO, le correctif ci-dessus suffit.
-- Pas d'installation sur la TV (consigne). Aucun besoin d'écran de pré-lecture constaté.
+Fait : `cleanSubtitle` (packages/plex/src/ui/player.ts) retirait `<br>` avec les autres balises (aucun saut produit) et effaçait les `\r` seuls. Il normalise maintenant `\r\n`, `\r`, `<br>`, `\N`/`\n` littéraux ASS et U+2028/2029 en `\n`, avant de retirer balises et codes de style. L'affichage reste en `textContent` avec `white-space: pre-line` (déjà en CSS) : rien n'est injecté en HTML.
+Journal : les 6 premiers événements contenant un séparateur/balise sont consignés bruts (JSON) dans le journal AVPlay de l'écran de diagnostic (`sous-titre brut …`), pour confirmer sur la Frame le séparateur réel.
+Tests : cas de découpage ajoutés dans tests/plex-player.test.mjs ; `npm run check` vert (822 tests).
+Non fait / à vérifier : le séparateur réellement émis par AVPlay sur la Frame n'a pas été observé (pas d'installation sur la TV, consigne). Stéphane vérifie sur un épisode à deux lignes et lit la ligne « sous-titre brut » si le défaut persiste.
