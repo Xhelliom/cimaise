@@ -1,6 +1,7 @@
 /* Module Plex (docs/plex-design.md) : scène 1920×1080, jetons du Dock v2. On n'anime que transform et opacity.
    Focus homogène (maquette du 30/10) partout dans le module : anneau blanc net de 6 px (box-shadow à rayon de flou 0) + scale(1.06),
-   sur le seul élément focalisé ; seule la barre de progression du lecteur garde l'anneau sans scale (elle porte le curseur). */
+   sur le seul élément focalisé ; seule la barre de progression du lecteur garde l'anneau sans scale (elle porte le curseur).
+   Exception, la fiche (maquette « A + progression » du 13/11) : boutons et onglets de saison deviennent blancs au focus, épisodes anneau 5 px. */
 .plex-panel{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#0b0b0d;color:#fff;font:300 30px/1.2 Outfit,sans-serif}
 .plex-status{position:absolute;left:120px;top:480px;font-size:34px;color:rgba(255,255,255,.6)}
 .plex-hubs{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:transform .2s ease}
@@ -17,14 +18,13 @@
 .plex-more.shown{opacity:1}
 .plex-more:after{content:"";position:absolute;left:12px;top:18px;width:14px;height:14px;border:solid #fff;border-width:5px 5px 0 0;transform:rotate(45deg)}
 .plex-hub .plex-more{top:422px}
-.plex-seasons-more{top:646px}
+.plex-seasons-more{top:640px}
 .plex-episodes-more{top:819px}
 .vtile .vlabel{position:absolute;left:0;top:392px;width:240px;font-size:28px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.9)}
 .plex-row .vtile.focus .vimg,.plex-grid .vtile.focus .vimg,.plex-episodes.on .vtile.focus .vimg{transform:scale(1.06);box-shadow:0 0 0 6px #fff;position:relative;z-index:1}
 .plex-row:not(.on) .vtile.focus .vimg{transform:none;box-shadow:none}
 /* Rangée inactive : repère discret (sélection mémorisée), sans anneau */
 .plex-row .vtile.mark .vimg,.plex-episodes .vtile.mark .vimg{opacity:.9}
-.plex-seasons .vtile.mark .vlabel{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
 .plex-alpha{position:absolute;left:28px;top:170px;width:64px;height:910px}
 .plex-alpha-l{height:33px;line-height:33px;text-align:center;font-size:22px;color:rgba(255,255,255,.75);border-radius:8px;transition:transform .2s ease}
 .plex-alpha-l.empty{color:rgba(255,255,255,.2)}
@@ -45,12 +45,13 @@
 .plex-pill{display:inline-block;vertical-align:top;height:64px;line-height:64px;padding:0 36px;margin-left:16px;border-radius:32px;font-size:28px;font-weight:500;color:rgba(255,255,255,.75);background:rgba(255,255,255,.07);transition:transform .2s ease}
 .plex-pill.on{color:#111;background:#e5a00d}
 .plex-pill.focus{box-shadow:0 0 0 6px #fff;transform:scale(1.06)}
-/* Fiche (maquette du 30/10) : fond = art flouté et assombri PAR LE TRANSCODEUR (480×270 mis à l'échelle), aucun flou CSS ;
-   Reprendre en jaune Plex (▶, texte noir), Depuis le début, Marquer vu (✓) en pastilles de 88 px ; focus = anneau blanc net + scale. */
+/* Fiche (maquettes du 30/10 et du 13/11 « A + progression ») : fond = art flouté et assombri PAR LE TRANSCODEUR (480×270 mis
+   à l'échelle), aucun flou CSS. Boutons pastilles de 84 px sobres, sans aplat ambre ; focus = fond blanc, texte sombre, scale.
+   Lire/Reprendre porte la progression de ce qu'il lit (remplissage + filet ambre en scaleX) : plus de barre sous le titre. */
 .plex-dbg{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;transition:opacity .4s}
 .plex-dbg.on{opacity:1}
 .plex-dposter{position:absolute;left:120px;top:140px;width:360px;height:540px;border-radius:12px;background:#2b2b2e}
-.plex-dtitle,.plex-dinfo,.plex-prog,.plex-btns,.plex-dsummary{position:absolute;left:520px}
+.plex-dtitle,.plex-dinfo,.plex-btns,.plex-dsummary{position:absolute;left:520px}
 .plex-dtitle{top:140px;width:1280px;font-size:72px;font-weight:500;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plex-dinfo{top:236px;width:1340px;height:48px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
 .plex-dmeta{font-size:28px;color:rgba(255,255,255,.75);margin-right:4px}
@@ -60,31 +61,49 @@
 .plex-age{height:36px;line-height:36px;padding:0 14px;margin-left:12px;border:2px solid rgba(255,255,255,.4);border-radius:8px;font-size:22px;font-weight:500;color:rgba(255,255,255,.85)}
 .plex-badge.direct{background:rgba(70,180,110,.3)}
 .plex-badge.transcode{background:rgba(229,160,13,.32)}
-.plex-prog{top:296px;width:480px;height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
-.plex-prog-bar{width:480px;height:8px;background:#e5a00d;transform-origin:0 0}
 .plex-btns{top:328px;display:flex}
-.plex-play,.plex-restart,.plex-mark{height:88px;padding:0 44px;margin-right:24px;border-radius:44px;display:flex;align-items:center;font-size:32px;font-weight:500;background:rgba(255,255,255,.12);color:#fff;transition:transform .2s ease}
-.plex-play{background:#e5a00d;color:#111}
-.plex-play::before{content:"";margin-right:20px;border-style:solid;border-width:15px 0 15px 26px;border-color:transparent transparent transparent currentColor}
-.plex-mark::before{content:"";width:16px;height:28px;margin:-6px 24px 0 4px;border:solid currentColor;border-width:0 6px 6px 0;transform:rotate(45deg)}
-.plex-play.focus,.plex-restart.focus,.plex-mark.focus{box-shadow:0 0 0 6px #fff;transform:scale(1.06)}
+.plex-play,.plex-restart,.plex-mark{position:relative;height:84px;padding:0 40px;margin-right:28px;border-radius:42px;overflow:hidden;display:flex;align-items:center;font-size:30px;font-weight:500;white-space:nowrap;background:rgba(11,11,13,.35);box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);color:#fff;transition:transform .2s ease}
+.plex-play{padding-right:44px;background:rgba(255,255,255,.14);box-shadow:none}
+.plex-play.focus,.plex-restart.focus,.plex-mark.focus{background:#fff;color:#0b0b0d;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:scale(1.06)}
+/* Progression : deux calques de toute la largeur, réduits par transform (aucun relayout) ; le contenu passe au-dessus */
+.plex-fill,.plex-rail{position:absolute;left:0;width:100%;transform-origin:0 0;transform:scaleX(0)}
+.plex-fill{top:0;height:100%;background:rgba(229,160,13,.3)}
+.plex-play.focus .plex-fill{background:rgba(229,160,13,.38)}
+.plex-rail{bottom:0;height:5px;background:#e5a00d}
+.plex-play-t,.plex-when,.plex-ic-restart,.plex-restart-t{position:relative}
+.plex-when{margin-left:18px;font-weight:300;opacity:.7}
+.plex-when:empty{display:none}
+/* Icônes CSS : ▶ (Lire), flèche circulaire (Depuis le début), coche (Marquer vu) */
+.plex-play::before{content:"";position:relative;margin-right:18px;border-style:solid;border-width:14px 0 14px 24px;border-color:transparent transparent transparent currentColor}
+.plex-ic-restart{flex:none;width:30px;height:30px;margin-right:18px;box-sizing:border-box;border:4px solid currentColor;border-right-color:transparent;border-radius:50%}
+.plex-ic-restart:after{content:"";position:absolute;right:-6px;top:-4px;border-style:solid;border-width:7px 0 7px 10px;border-color:transparent transparent transparent currentColor;transform:rotate(60deg)}
+.plex-mark::before{content:"";flex:none;width:12px;height:24px;margin:-6px 24px 0 4px;border:solid currentColor;border-width:0 4px 4px 0;transform:rotate(45deg)}
 .plex-dsummary{top:452px;width:960px;max-height:120px;overflow:hidden;font-size:30px;line-height:40px;color:rgba(255,255,255,.85)}
 .plex-msg{position:absolute;left:520px;top:590px;font-size:28px;color:#e5a00d}
-.plex-seasons{position:absolute;left:496px;top:620px;width:1424px;height:130px;overflow:hidden}
-.plex-seasons .vlayer{margin:12px 0 0 24px}
+/* Saisons : onglets texte (nom puis « 8 ép. » en petit). Saison affichée : blanc 500 + soulignement ambre 4 px ; focus : fond blanc
+   arrondi, texte sombre. Libellé et compteur sont deux boîtes accolées : le fond et le soulignement les couvrent toutes les deux. */
+.plex-seasons{position:absolute;left:496px;top:620px;width:1424px;height:96px;overflow:hidden}
+.plex-seasons .vlayer{margin:20px 0 0 24px}
+.plex-seasons .vtile{display:flex;color:rgba(255,255,255,.62)}
 .plex-seasons .vimg{display:none}
-/* Pastille portée par le libellé : la tuile a déjà son translate en style inline, le scale du focus va donc au libellé */
-.plex-seasons .vlabel{left:0;top:0;width:240px;height:84px;line-height:62px;text-align:center;font-size:30px;border-radius:42px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px rgba(255,255,255,.14);transition:transform .2s ease}
-/* Compteur « 7/10 vus » sous le titre, dans la pastille (pas de scale au focus : seul le libellé grossit) */
-.plex-seasons .vbadge{position:absolute;left:0;top:52px;width:240px;text-align:center;font-size:22px;line-height:24px;color:rgba(255,255,255,.7)}
-.plex-seasons .vtile.sel .vlabel{background:rgba(255,255,255,.28);box-shadow:inset 0 -6px 0 0 #fff}
-.plex-seasons.on .vtile.focus .vlabel{box-shadow:0 0 0 6px #fff;transform:scale(1.06)}
+.plex-seasons .vlabel,.plex-seasons .vbadge{position:static;width:auto;height:56px;line-height:56px;white-space:nowrap}
+.plex-seasons .vlabel{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:30px;font-weight:300;color:inherit}
+.plex-seasons .vbadge{flex:none;padding-left:10px;font-size:22px}
+.plex-seasons .vtile.sel{color:#fff}
+.plex-seasons .vtile.sel .vlabel{font-weight:500}
+.plex-seasons .vtile.sel .vlabel,.plex-seasons .vtile.sel .vbadge{box-shadow:inset 0 -4px 0 0 #e5a00d}
+.plex-seasons.on .vtile.focus{color:#0b0b0d}
+.plex-seasons.on .vtile.focus .vlabel,.plex-seasons.on .vtile.focus .vbadge{background:#fff;box-shadow:none}
+.plex-seasons.on .vtile.focus .vlabel{padding-left:20px;margin-left:-20px;border-radius:12px 0 0 12px;font-weight:500}
+.plex-seasons.on .vtile.focus .vbadge{padding-right:20px;margin-right:-20px;border-radius:0 12px 12px 0}
+.plex-seasons.on .vtile.focus .vlabel:last-child{padding-right:20px;margin-right:-20px;border-radius:12px}
 .plex-ep-title{position:absolute;left:120px;top:700px;font-size:28px;color:rgba(255,255,255,.6)}
 .plex-episodes{position:absolute;left:96px;top:716px;width:1824px;height:364px;overflow:hidden}
 .plex-episodes .vlayer{margin:30px 0 0 24px}
 .plex-episodes .vimg{width:360px;height:203px}
 .plex-episodes .vlabel{top:215px;width:360px}
 .plex-episodes:not(.on) .vtile.focus .vimg{transform:none;box-shadow:none}
+.plex-episodes.on .vtile.focus .vimg{box-shadow:0 0 0 5px #fff}
 /* Connexion : code PIN et choix du serveur (mêmes jetons que le Dock v2) */
 .plex-shell{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#0b0b0d}
 .plex-login-view{position:absolute;left:0;top:0;width:1920px;height:1080px}
@@ -167,12 +186,12 @@
 .plex-set-desc{position:absolute;left:152px;width:1500px;font-size:26px;line-height:34px;color:rgba(255,255,255,.6)}
 .plex-set-note{left:120px;color:rgba(255,255,255,.45)}
 .plex-episodes .vbar{position:absolute;left:0;top:197px;width:360px;height:6px;background:#e5a00d;transform-origin:0 0;z-index:2}
-.plex-episodes .vtile.done::after,.plex-seasons .vtile.done::after{content:"";position:absolute;z-index:2;border-radius:50%;background:#e5a00d}
+.plex-episodes .vtile.done::after{content:"";position:absolute;z-index:2;border-radius:50%;background:#e5a00d}
 .plex-episodes .vtile.done::after{right:12px;top:12px;width:44px;height:44px}
-.plex-seasons .vtile.done::after{right:8px;top:8px;width:28px;height:28px}
-.plex-episodes .vtile.done::before,.plex-seasons .vtile.done::before{content:"";position:absolute;z-index:3;border:solid #111;border-width:0 5px 5px 0;transform:rotate(45deg)}
+.plex-episodes .vtile.done::before{content:"";position:absolute;z-index:3;border:solid #111;border-width:0 5px 5px 0;transform:rotate(45deg)}
 .plex-episodes .vtile.done::before{right:29px;top:20px;width:9px;height:18px}
-.plex-seasons .vtile.done::before{right:18px;top:13px;width:6px;height:11px;border-width:0 4px 4px 0}
+/* Saison entièrement vue : petite coche ambre après le compteur */
+.plex-seasons .vtile.done .vbadge:after{content:"";display:inline-block;width:7px;height:14px;margin:0 0 4px 10px;border:solid #e5a00d;border-width:0 3px 3px 0;transform:rotate(45deg)}
 /* Accueil, en-tête (maquette du 30/10) : Rechercher (720 px) + roue dentée, puis onglets des bibliothèques. Fond opaque #28282a
    (= blanc à 12 % sur le fond) : le trou de la roue reprend la même couleur. Focus : anneau blanc net + scale, comme les affiches. */
 .plex-head{position:absolute;left:120px;top:56px;width:832px;height:88px}

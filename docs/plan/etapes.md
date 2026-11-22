@@ -74,7 +74,7 @@ Petits défauts vus sur la Frame à l'usage
 
 ### Lot — Corrections Plex 2 — boutons et progression (launched, one at a time)
 
-- **Fiche Plex : boutons « A + progression » et progression de l épisode à reprendre** — review
+- **Fiche Plex : boutons « A + progression » et progression de l épisode à reprendre** — done
   - after: Fiche série : « Reprendre » doit suivre l épisode réellement atteint après un enchaînement
 
   Deux demandes de Stéphane (13/11), même fichier, une seule carte.
@@ -92,10 +92,10 @@ Petits défauts vus sur la Frame à l'usage
   
   Vérifier dans l aperçu avec les mocks (série entamée, série non entamée, film), test unitaire de la part de progression, puis package + install sur la Frame (annoncer l action).
 
-  - [ ] Série : le remplissage de Reprendre montre l avancement de l épisode affiché, et suit après un enchaînement
-  - [ ] Épisode non entamé : bouton Lire sans remplissage ; film : remplissage = position de reprise du film
-  - [ ] Boutons et saisons conformes à la maquette « A + progression » (focus blanc, plus d aplat ambre)
-  - [ ] Test unitaire ; installé sur la Frame et vérifié par Stéphane
+  - [x] Série : le remplissage de Reprendre montre l avancement de l épisode affiché, et suit après un enchaînement
+  - [x] Épisode non entamé : bouton Lire sans remplissage ; film : remplissage = position de reprise du film
+  - [x] Boutons et saisons conformes à la maquette « A + progression » (focus blanc, plus d aplat ambre)
+  - [x] Test unitaire ; installé sur la Frame et vérifié par Stéphane
 
 ## Phase 18 — À revoir plus tard
 
