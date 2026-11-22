@@ -907,3 +907,13 @@ test('origine : pays inconnu ou sans piste dans cette langue → repli sur la pi
   assert.equal(pb.decidePlayback(hauntItem([{ tag: 'France' }]), {}).audio.languageCode, 'fra');
   assert.equal(pb.originFromCountries([{ tag: 'United Kingdom' }, { tag: 'France' }]), 'eng', 'le pays principal décide');
 });
+
+test('trackState : état courant audio (VF / VO + codec) et sous-titres (langue / Désactivés)', () => {
+  const st = (id, type, lang, codec, extra) => Object.assign({ id, streamType: type, languageCode: lang, codec }, extra);
+  const streams = [st(1, 2, 'eng', 'eac3', { default: true }), st(2, 2, 'fra', 'ac3'), st(3, 3, 'fra', 'srt')];
+  const mk = (audio, subtitle) => ({ audio, subtitle, part: { Stream: streams } });
+  assert.equal(pb.trackState('audio', mk(streams[1], null), 'eng'), 'VF · AC3');
+  assert.equal(pb.trackState('audio', mk(streams[0], null), 'eng'), 'VO · Anglais · EAC3');
+  assert.equal(pb.trackState('subtitle', mk(streams[0], null)), 'Désactivés');
+  assert.equal(pb.trackState('subtitle', mk(streams[0], streams[2])), 'Français');
+});
