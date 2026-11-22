@@ -33,9 +33,16 @@ function trackLabel(t: Track): string {
   return (t.kind === 'audio' ? 'Audio' : 'Sous-titres') + ' · ' + (lang ? String(lang) : 'piste ' + t.index);
 }
 
-// Texte d'un événement AVPlay : balises HTML (<i>) et codes de style ASS/SSA ({\an8}) retirés, retours à la ligne gardés.
+// Texte d'un événement AVPlay : sauts de ligne normalisés en \n (\r\n, \r, <br>, \N et \n littéraux d'ASS, U+2028/2029), puis balises HTML (<i>)
+// et codes de style ASS/SSA ({\an8}) retirés. Le résultat est posé en textContent (jamais innerHTML) avec white-space:pre-line : aucun HTML injecté.
 export function cleanSubtitle(text: string): string {
-  return String(text || '').replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\r/g, '').replace(/^\s+|\s+$/g, '');
+  return String(text || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/\\[Nn]/g, '\n')
+    .replace(/\r\n|\r|\u2028|\u2029|\u0085/g, '\n')
+    .replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '')
+    .replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n')
+    .replace(/^\s+|\s+$/g, '');
 }
 
 interface Choice { label: string; apply(): void; }
@@ -269,12 +276,14 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
     subsOn = on;
     if (player) player.setSubtitlesVisible(on);
   }
+  var subLogged = 0;
   function clearSub(): void {
     if (subTimer !== null) { timers.clearTimeout(subTimer); subTimer = null; }
     sub.textContent = '';
   }
   function showSub(text: string, durationMs: number): void {
     if (closed || !subsOn || mode !== 'play') return;
+    if (subLogged < 6 && /[\r\n<\\\u2028\u2029]/.test(String(text))) { subLogged++; avLog('sous-titre brut ' + JSON.stringify(String(text))); }
     var t = cleanSubtitle(text);
     if (subTimer !== null) { timers.clearTimeout(subTimer); subTimer = null; }
     sub.textContent = t;
