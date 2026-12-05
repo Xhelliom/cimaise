@@ -23,16 +23,13 @@
 - **cimaise sur TV2 (Tizen 4)** — validated 2026-11-08, 3 steps
 - **Retour auto TV Plus** — validated 2026-11-22, 1 step
 - **Corrections Plex** — validated 2026-11-22, 2 steps
+- **Lecteur Plex** — validated 2026-12-05, 3 steps
 
 ## Phase 18 — À revoir plus tard
 
 Pistes annexes, probablement hors de portée ; parquées
 
 ### Lot — À revoir plus tard (planned, one at a time)
-
-- **Idée : saisir les clés et réglages depuis le téléphone (QR code ou Home Assistant)** — backlog
-
-  Idée (08/11) pour plus tard : aujourd’hui les clés (Overseerr, Unsplash, HA) sont injectées au packaging depuis .local, ce qui ne marche que pour Stéphane. Pistes : (1) passer par Home Assistant : des entrées input_text (ex. input_text.cimaise_unsplash_key) que cimaise lit avec son jeton HA déjà présent ; on les remplit depuis l’app HA du téléphone ; aucun service nouveau. (2) appairage par QR code comme le PIN Plex : la TV affiche un code et un QR ; le téléphone ouvre une petite page du homelab où l’on colle la clé ; la TV interroge le homelab jusqu’à la recevoir (demande un petit service dans server/). (3) clavier à l’écran : écarté pour une clé de 40 caractères. À cadrer avec Stéphane avant toute carte de code.
 
 - **Démarrage : peut-on remplacer l’écran de chargement Samsung par un logo cimaise animé ?** — backlog
 
@@ -76,37 +73,37 @@ Pistes annexes, probablement hors de portée ; parquées
   - [ ] Confirmé que la TV garde cimaise en mémoire après lancement d’une autre app (ou constat contraire documenté)
   - [ ] Écart au budget §6 bis (< 0,5 s) indiqué
 
-## Phase 19 — Lecteur Plex
+## Phase 20 — Jetons par QR code
 
-Fiabiliser les pistes audio/sous-titres au lancement, rendre les retours à la ligne des sous-titres, afficher VO/VF dans la barre.
+Saisir clés et jetons depuis le téléphone via un QR affiché par la TV
 
-### Lot — Lecteur Plex 1 — pistes, sous-titres, barre VO/VF (launched, one at a time)
+### Lot — Jetons QR 1 — relais puis TV (launched, one at a time)
 
-- **Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement** — done
+- **TV : « Depuis le téléphone » dans les réglages Art Frames, Overseerr et Home Assistant** — done
+  - after: Relais QR : service homelab qui transmet une clé du téléphone à la TV
 
-  Constat (Stéphane) : au lancement d’une lecture, la piste audio et les sous-titres devraient être présélectionnés, et « ça n’a pas l’air de bien fonctionner ». Existant : packages/plex/src/playback/tracks.ts (chooseTracks : modes vo / fr / custom, langue native, piste default, forcée, SRT avant ASS/PGS) appelé par packages/plex/src/playback/decide.ts ; packages/tv-core/src/langprefs. Étape 1 (diagnostic, sans corriger à l’aveugle) : reproduire sur des cas réels du serveur (film VO anglais avec piste FR, série doublée, fichier sans langue, piste forcée) et noter, pour chacun, ce que chooseTracks choisit, ce qu’AVPlay applique réellement (setSelectTrack après prepare ?) et ce que la barre affiche ; consigner l’écart. Étape 2 : corriger la cause trouvée (choix erroné, choix non appliqué par AVPlay, ou préférence ignorée au premier lancement) avec des tests dans tracks/decide. Si le besoin réel est un choix AVANT la lecture (écran de pré-lecture), s’arrêter et le dire : c’est une décision de produit. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane. Touche player.ts : à enchaîner après les cartes sous-titres et barre VO/VF.
+  Dans createServiceView (packages/launcher/src/settings/overseerr.ts) et la vue Scènes HA (packages/launcher/src/settings/scenes.ts), ajouter une ligne « Depuis le téléphone » : POST /api/pair au relais (adresse dans cimaise.v1 `relaisUrl`, pré-remplie par .local/relais.env RELAIS_URL via scripts/build/local-config.mjs + package.sh, origine ajoutée au config.xml de la copie), affiche le QR (<img src=qr.svg>), le code et « Scanne avec ton téléphone » ; interroge GET /api/pair/<code> toutes les 2 s (XHR à rappels, ES5), s’arrête à la sortie de la vue/au Retour/à l’expiration ; à réception, remplit adresse + clé, enregistre et lance Tester. Le jeton n’est jamais affiché ni journalisé. Unsplash (packages/launcher/src/settings/wallpaper.ts) si simple. Corriger aussi l’exemple d’adresse d’Art Frames (packages/launcher/src/settings/artframes.ts) : « frames.wetter.land » n’apparaît pas en dur — mettre « ex. frames.maison.lan ». Aperçu : maquette du relais dans scripts/dev/server.mjs (/__relais) avec une page téléphone. Coût : rien dans app.js (chunk Réglages seulement), indiquer le delta dans docs/decisions.md. Tests dans tests/ (vue, arrêt de l’interrogation, local-config).
+
+  - [x] Sans relaisUrl la ligne n’apparaît pas
+  - [x] Le QR et le code s’affichent ; la saisie sur la page téléphone remplit le réglage et lance Tester
+  - [x] Interrogation arrêtée en quittant la vue
+  - [x] app.js inchangé (test de build), tests verts
+- **Relais QR : service homelab qui transmet une clé du téléphone à la TV** — done
+
+  Créer server/relais/ (Node 20+, AUCUNE dépendance npm, un seul fichier server.mjs + Dockerfile + README) : petit relais LAN pour saisir une clé depuis le téléphone.
   
-  PRÉCISION de Stéphane (film lancé sur la Frame) : 1) il a coché « anglais » pour l’audio et le film est parti en français → le choix explicite n’est pas appliqué ; 2) le réglage par défaut « VO + sous-titres FR » n’a pas été appliqué non plus (ni audio VO, ni sous-titres FR). Les deux symptômes ensemble suggèrent que le choix de pistes n’arrive pas jusqu’à AVPlay (ou est écrasé après prepare), plus qu’une erreur de chooseTracks. Titre du film à demander à Stéphane pour reproduire.
-  Film de test fourni par Stéphane : « Haunt ».
+  Protocole :
+  - POST /api/pair {fields:[{id,label,secret:bool,placeholder?}], service:"Art Frames"} (appelé par la TV) → {code (6 caractères lisibles, sans 0/O/1/I), phoneUrl, qrUrl, tvSecret, expiresIn:600}. phoneUrl = <PUBLIC_URL>/p/<id 128 bits base64url>.
+  - GET /p/<id> : page HTML autonome pour téléphone (FR, sans CDN ni script externe, formulaire des champs, type=password pour secret), POST /p/<id> enregistre les valeurs → « Envoyé à la TV, tu peux fermer ».
+  - GET /api/pair/<code>?s=<tvSecret> (la TV interroge) → 204 tant que rien, 200 {values} UNE SEULE FOIS puis effacé ; 404 expiré/inconnu ; 403 mauvais tvSecret.
+  - GET /api/pair/<code>/qr.svg : QR de phoneUrl en SVG (encodeur QR écrit dans le fichier, mode octet, correction M, version auto ; ou un module vendored MIT d’une seule page si justifié dans docs/decisions.md avec son poids) — la TV n’embarque ainsi aucun encodeur.
+  - En mémoire seulement, TTL 10 min, 20 appairages max, limite de débit par IP, rien journalisé des valeurs, CORS ouvert (Access-Control-Allow-Origin *) sur /api/pair* pour l’aperçu navigateur.
+  - Variables : PORT (8080), PUBLIC_URL.
+  - Tests node:test dans tests/relais.test.mjs (usage unique, expiration, tvSecret, QR décodable si un décodeur est dispo sinon structure SVG valide).
+  - .github/workflows/relais-image.yml : sur push main touchant server/relais/**, build multi-arch amd64+arm64 vers ghcr.io/xhelliom/cimaise-relais:<0.1.N> (run_number) — sur le modèle de homelab-images.yml du fork art-frames.
+  - docs/decisions.md : section du relais (pourquoi, sécurité : LAN, usage unique, secret côté TV ; coût : 0 au démarrage de la TV).
 
-  - [x] Cas reproduits et écart consigné dans la carte ou docs/tv-status.md
-  - [x] Au lancement, la piste audio et les sous-titres choisis par les réglages sont bien ceux appliqués par AVPlay
-  - [x] Tests ajoutés sur les cas réels, npm run check vert
-- **Lecteur Plex : afficher la langue audio et l’état des sous-titres dans la barre** — done
-  - after: Sous-titres Plex : les retours à la ligne sont perdus (mots collés)
-
-  Constat (Stéphane) : quand on lit une vidéo et qu’on fait remonter la barre de contrôles, on ne voit pas d’un coup d’œil si l’on est en VO ou en VF, ni si les sous-titres sont actifs. À faire : dans la barre de contrôles de packages/plex/src/ui/player.ts, rendre visible l’état courant — langue de la piste audio (ex. « VF », « VO », avec codec en discret si utile) et sous-titres (langue ou « désactivés ») — par exemple sur les libellés des boutons Audio et Sous-titres ou en une ligne près du titre. Source : les pistes déjà gérées par packages/plex/src/playback/tracks.ts (trackEntries, normalizeLang) et le choix courant. Légèreté : texte seul, pas d’image, mis à jour à l’ouverture de la barre et au changement de piste, aucune minuterie en plus, animations limitées à transform/opacity. Cette carte touche player.ts comme la carte des retours à la ligne des sous-titres : à enchaîner après elle, pas en parallèle. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
-
-  - [x] Barre ouverte : la langue audio en cours est lisible sans ouvrir de menu
-  - [x] Barre ouverte : sous-titres actifs (langue) ou désactivés lisible sans ouvrir de menu
-  - [x] L’indication suit un changement de piste faite depuis les menus
-  - [x] Aucune minuterie ni image ajoutée ; npm run check vert
-- **Sous-titres Plex : les retours à la ligne sont perdus (mots collés)** — done
-  - after: Lecteur Plex : fiabiliser la présélection de l’audio et des sous-titres au lancement
-
-  Constat (Stéphane, sur la Frame) : dans le lecteur Plex, les sous-titres sur deux lignes s’affichent sans retour à la ligne, donc deux mots se collent. Cause probable : AVPlay envoie le texte via onsubtitlechange (packages/tv-core/src/player/avplay.ts) et packages/plex/src/ui/player.ts l’affiche en textContent ; les sauts (\n, \r\n, <br>, ou séparateur propre à AVPlay) sont écrasés. À faire : mesurer d’abord ce que reçoit réellement le callback (journaliser le texte brut dans l’écran de diagnostic, avec un épisode connu pour avoir deux lignes), puis rendre le saut : découper sur les séparateurs réellement observés, afficher en lignes séparées sans innerHTML non échappé. Couvrir par un test le découpage. Ne pas installer sur la TV : la vérification sur la Frame est faite par Stéphane.
-
-  - [x] Un sous-titre sur deux lignes s’affiche sur deux lignes, sans mots collés
-  - [x] Un sous-titre d’une ligne est inchangé
-  - [x] Le texte est affiché échappé (pas de HTML injecté)
-  - [x] Tests du découpage ajoutés, npm run check vert
+  - [x] npm test passe, dont tests/relais.test.mjs
+  - [x] docker build server/relais fonctionne
+  - [x] Une valeur ne peut être lue qu’une fois, avec le tvSecret, avant 10 min
+  - [x] Le QR SVG encode phoneUrl
