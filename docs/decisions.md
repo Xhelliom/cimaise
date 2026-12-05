@@ -1239,3 +1239,24 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
   module est configuré (`addNewTiles`), masquée sinon.
 - **Non fait** : capture de l'aperçu (Chromium headless indisponible sur cette machine, Chrome ne joint pas le serveur local
   depuis le bac à sable) ; essai sur la Frame et contre un vrai Art Frames.
+
+## 2026-12-05 — Relais LAN « saisir une clé depuis le téléphone » (`server/relais`)
+
+- **Pourquoi.** Taper un jeton de 40 signes à la télécommande est pénible et source d'erreurs. Le relais tourne dans le
+  homelab : la TV crée un appairage (`POST /api/pair` avec la liste des champs), affiche le QR (`qr.svg`, servi par le
+  relais) et un code à 6 signes ; on remplit le formulaire sur le téléphone ; la TV interroge jusqu'à recevoir les valeurs.
+- **Sécurité.** LAN uniquement (aucune redirection de port, HANDOFF §10). **Usage unique** : la valeur est effacée de la
+  mémoire à la première lecture, et le téléphone ne peut envoyer qu'une fois. **Secret côté TV** : la lecture exige le
+  `tvSecret` (192 bits) rendu à la seule TV ; le lien du téléphone porte un id de 128 bits. TTL 10 min, 20 appairages au
+  plus, limites par IP, rien en disque, aucune valeur ni aucun chemin journalisés, page du téléphone sans script
+  (CSP `default-src 'none'`). Limite connue : avec un code deviné, un tiers du LAN pourrait **injecter** une fausse
+  valeur (pas lire la vraie) ; le code est rappelé sur la page du téléphone pour s'en apercevoir.
+- **Encodeur QR écrit dans `server.mjs`** (mode octet, correction M, versions 1 à 40, ~190 lignes, ~8 Ko) plutôt qu'un
+  module vendored : aucune dépendance npm, et la TV **n'embarque aucun encodeur** (elle affiche le SVG du relais).
+  Vérifié par `zbarimg` (versions 1 à 38, et le SVG servi par l'image Docker rastérisé par ImageMagick) ; le test
+  contient un décodeur minimal et lance `zbarimg` s'il est présent (installé en CI).
+- **Coût.** 0 pour la TV au démarrage : rien n'est chargé ni appelé tant que l'utilisateur ne demande pas la saisie par
+  téléphone (le côté TV fera l'objet de sa propre carte). Serveur : un fichier de 20 Ko, image `node:22-alpine`.
+- **Image.** `.github/workflows/relais-image.yml` : sur push de `main` touchant `server/relais/**`, tests puis build
+  amd64 + arm64 vers `ghcr.io/xhelliom/cimaise-relais:0.1.<numéro de run>`, manifeste commun (modèle :
+  `homelab-images.yml` du fork art-frames). Pas de tag `latest` : Flux suit les versions.
