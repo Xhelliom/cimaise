@@ -14,7 +14,7 @@ before(async () => {
   const es5 = join(mkdtempSync(join(tmpdir(), 'app-')), 'es5');
   const t = spawnSync('node_modules/.bin/tsc', ['-p', 'apps/tv/tsconfig.json', '--outDir', es5], { encoding: 'utf8' });
   assert.equal(t.status, 0, t.stdout + t.stderr);
-  for (const [name, p] of [['app', 'index'], ['plex', 'chunks/plex'], ['settings', 'chunks/settings'], ['overseerr', 'chunks/overseerr']]) {
+  for (const [name, p] of [['app', 'index'], ['plex', 'chunks/plex'], ['settings', 'chunks/settings'], ['overseerr', 'chunks/overseerr'], ['artframes', 'chunks/artframes']]) {
     const r = await build({ entryPoints: [join(es5, `apps/tv/src/${p}.js`)], bundle: true, write: false, format: 'iife', target: 'es5', logLevel: 'silent' });
     code[name] = r.outputFiles[0].text;
   }
@@ -152,6 +152,26 @@ test('Overseerr configuré : tuile ajoutée au catalogue enregistré, chunk et r
   assert.deepEqual(a.loaded, ['overseerr.js'], 'chunk déjà enregistré');
 });
 
+test('Art Frames configuré : tuile ajoutée, chunk et requêtes à la première ouverture seulement, Retour revient à l’accueil', async () => {
+  const a = boot({ stored: { version: 1, prefs: { artframesUrl: 'http://af.test:8765', artframesToken: 't', catalog: { version: 1, entries: [
+    { id: 'plex', name: 'Plex intégré', color: '#e5a00d', type: 'interne' },
+    { id: '', name: 'Netflix', color: '#e50914', type: 'tv' },
+  ] } } } });
+  a.flush();
+  assert.equal(find(a.root, 'titre')[0].textContent, 'Art Frames', 'tuile ajoutée en tête');
+  assert.deepEqual(a.loaded, [], 'aucun chunk au démarrage');
+  assert.equal(a.xhr(), 0, 'aucune requête Art Frames au démarrage');
+  a.key(OK);
+  assert.deepEqual(a.loaded, ['artframes.js']);
+  await a.tick();
+  assert.equal(find(a.root, 'af').length, 1, 'écran Art Frames sans recharger l’app');
+  assert.deepEqual(find(a.root, 'af-t').map((t) => t.textContent), ['Ma sélection', 'Écrans']);
+  assert.equal(a.xhr(), 3, 'état, Ma sélection, écrans');
+  a.key(BACK);
+  assert.equal(find(a.root, 'home').length, 1);
+  assert.equal(a.xhr(), 3, 'Retour : rien envoyé');
+});
+
 test('Overseerr masqué : pas de tuile, même configuré', () => {
   const a = boot({ stored: { version: 1, prefs: { overseerrUrl: 'https://ov.test', overseerrKey: 'k', modules: { overseerr: false } } } });
   assert.ok(!find(a.root, 'tuile').some((t) => t.textContent === 'Overseerr'));
@@ -209,7 +229,7 @@ test('Réglages → accueil : retirer et réordonner changent les tuiles et le c
   a.key(RIGHT); a.key(RIGHT); a.key(OK); // puce « Retirer »
   a.key(BACK);
   assert.equal(find(a.root, 'tuile').length, 6);
-  assert.equal(JSON.parse(a.store['cimaise.v1']).prefs.catalog.entries.length, 7, '6 visibles + la tuile Overseerr masquée (non configuré)');
+  assert.equal(JSON.parse(a.store['cimaise.v1']).prefs.catalog.entries.length, 8, '6 visibles + les tuiles Overseerr et Art Frames masquées (non configurés)');
   a.key(UP); a.key(OK); await a.tick(); // retour aux réglages
   a.key(DOWN); a.key(DOWN); a.key(RIGHT); a.key(OK); a.key(UP); a.key(OK); a.key(BACK); // « Déplacer » Netflix vers le haut
   const saved = JSON.parse(a.store['cimaise.v1']).prefs.catalog.entries.map((e) => e.name);

@@ -1,5 +1,5 @@
-// App cimaise : accueil Dock v2 alimenté par le catalogue persistant ; Plex, Overseerr et réglages sont des chunks
-// (plex.js, overseerr.js, settings.js) injectés à la première ouverture. Démarrage en deux temps : horloge + tuiles d'abord,
+// App cimaise : accueil Dock v2 alimenté par le catalogue persistant ; Plex, Overseerr, Art Frames et réglages sont des chunks
+// (plex.js, overseerr.js, artframes.js, settings.js) injectés à la première ouverture. Démarrage en deux temps : horloge + tuiles d'abord,
 // puis, après la 1re peinture, police décorative, teinte, logos et touches média. Marques de diagnostic : storageRead, catalogLoaded,
 // homeBuilt, firstPaint (fin du script), interactive, painted (2 requestAnimationFrame plus tard), enriched.
 import { loadStored, mark, toggleDiag, scrollDiag, diagNote, keyLatency, normalizeKey, isDiagOpen, hasTizen, registerKeys, REGISTER_KEYS, listInstalledApps, launchApp, hideApp } from '../../../packages/tv-core/src/index';
@@ -16,6 +16,7 @@ var router = new Router({ root: document.getElementById('root')! });
 var plex = lazy<Chunk>(chunkLoader('plex'));
 var settings = lazy<Chunk>(chunkLoader('settings'));
 var overseerr = lazy<Chunk>(chunkLoader('overseerr'));
+var artframes = lazy<Chunk>(chunkLoader('artframes'));
 
 // Le stockage n'est lu qu'une fois (tv-core/storage) : la première lecture est la seule à payer l'accès disque.
 loadStored(undefined, true);
@@ -72,6 +73,12 @@ var home = createHome({
       // Chunk overseerr.js : injecté à la première ouverture seulement, jamais s'il est masqué.
       if (!moduleEnabled('overseerr', loadStored().prefs)) { home.notify('Overseerr est masqué (Réglages > Apps intégrées)'); return; }
       router.pushLazy(overseerr, function (m) { return m.createPanel({ nav: { push: function (p: Panel) { router.push(p); } } }); }, function () { home.notify('Overseerr : chargement impossible'); });
+      return;
+    }
+    if (id === 'artframes') {
+      // Chunk artframes.js : injecté à la première ouverture seulement, jamais s'il est masqué (aucune requête avant).
+      if (!moduleEnabled('artframes', loadStored().prefs)) { home.notify('Art Frames est masqué (Réglages > Apps intégrées)'); return; }
+      router.pushLazy(artframes, function (m) { return m.createPanel(); }, function () { home.notify('Art Frames : chargement impossible'); });
       return;
     }
     if (id !== 'plex') { home.notify('Module inconnu : ' + id); return; }
