@@ -28,7 +28,7 @@ const NF = { id: 'nf', name: 'Netflix', color: '#e50914', type: 'tv' };
 
 test('registre : chaque module déclare id, nom, chunk, section de réglages et condition « configuré »', () => {
   const ids = M.MODULES.map((m) => m.id);
-  assert.deepEqual(ids, ['plex', 'scenes', 'overseerr']);
+  assert.deepEqual(ids, ['plex', 'scenes', 'overseerr', 'artframes']);
   for (const m of M.MODULES) {
     assert.equal(typeof m.name, 'string');
     assert.equal(typeof m.configured, 'function');
@@ -39,6 +39,19 @@ test('registre : chaque module déclare id, nom, chunk, section de réglages et 
   assert.equal(M.moduleById('overseerr').tileId, 'overseerr');
   assert.equal(M.moduleById('scenes').tileId, null, 'les scènes sont une rangée, pas une tuile');
   assert.equal(M.moduleById('nope'), null);
+});
+
+test('Art Frames : masqué sans adresse ni jeton, activé avec les deux (Réglages ou paquet), pas de tuile ni de chunk', () => {
+  const af = M.moduleById('artframes');
+  assert.deepEqual([af.tileId, af.chunk, af.settings], [null, null, 'artframes']);
+  assert.equal(M.moduleEnabled('artframes', {}), false);
+  assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: '' }), false);
+  assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: 't' }), true);
+  assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: 't', modules: { artframes: false } }), false);
+  globalThis.window = { __cimaiseArtFrames: { url: 'http://af:8765', token: 't' } };
+  try { assert.equal(M.moduleEnabled('artframes', {}), true, 'jeton fourni par le paquet'); } finally { delete globalThis.window; }
+  assert.deepEqual(M.visibleCatalog([PLEX, NF], {}).map((e) => e.id), ['plex', 'nf'], 'aucune tuile ajoutée');
+  assert.equal(M.addNewTiles([PLEX, NF], { artframesUrl: 'http://af', artframesToken: 't' }), null);
 });
 
 test('défauts : Plex activé ; Scènes seulement si Home Assistant est configuré ; choix explicite prioritaire', () => {

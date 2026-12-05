@@ -1,0 +1,142 @@
+import { Abortable, ArtFramesConfig, ArtFramesError, Artwork, ArtworkPage, Callback, Http, Job, Layout, ShowRequest, TvState } from './types';
+
+// Client de l'API JSON d'Art Frames (/api/v1) : rappels à la Node, ni Promise ni fetch (Tizen 5, ES5).
+// Contrat : docs/api.md du dépôt art-frames (branche du lot « API de pilotage »).
+
+var TIMEOUT_MS = 10000;
+var NOOP: Abortable = { abort: function () {} };
+
+function fail(code: ArtFramesError['code'], msg: string, status?: number, reason?: string): ArtFramesError {
+  var e = new Error(msg) as ArtFramesError;
+  e.code = code;
+  if (status !== undefined) e.status = status;
+  if (reason) e.reason = reason;
+  return e;
+}
+
+function str(v: any): string { return typeof v === 'string' ? v : ''; }
+
+// Code d'un refus, d'après le code HTTP et le status du corps JSON ({"status": "unknown-tv"}).
+function refusal(s: number, reason: string): ArtFramesError {
+  if (s === 401) return fail('unauthorized', reason === 'setup' ? 'Art Frames n’a pas encore de mot de passe' : 'jeton refusé', s, reason);
+  if (s === 429) return reason === 'queue-full' ? fail('busy', 'trop de commandes en attente pour cette TV', s, reason) : fail('throttled', 'trop d’essais, réessayer plus tard', s, reason);
+  if (s === 400) return fail('invalid', 'requête refusée' + (reason ? ' (' + reason + ')' : ''), s, reason);
+  if (s === 404) return fail('not-found', reason === 'unknown-tv' ? 'TV inconnue' : reason === 'unknown-artwork' ? 'œuvre introuvable' :
+    reason === 'unknown-layout' ? 'écran introuvable' : reason === 'unknown-job' ? 'commande oubliée par Art Frames' : 'introuvable', s, reason);
+  if (s === 409) return fail('needs-setup', 'écran à régler sur sa page Art Frames', s, reason);
+  return fail('http', 'HTTP ' + s + (reason ? ' (' + reason + ')' : ''), s, reason);
+}
+
+// Appel JSON authentifié par « Authorization: Bearer ». Le jeton n'apparaît jamais dans un message d'erreur.
+function call(http: Http, cfg: ArtFramesConfig | null, method: string, path: string, body: any, cb: Callback<any>): Abortable {
+  if (!cfg || !cfg.url || !cfg.token) { cb(fail('config', 'Art Frames non configuré (adresse ou jeton absent)')); return NOOP; }
+  var headers: { [k: string]: string } = { Accept: 'application/json', Authorization: 'Bearer ' + cfg.token };
+  var txt: string | undefined;
+  if (body !== undefined) { headers['Content-Type'] = 'application/json'; txt = JSON.stringify(body); }
+  return http({ method: method, url: cfg.url + '/api/v1' + path, headers: headers, body: txt, timeoutMs: TIMEOUT_MS }, function (err, res) {
+    if (err || !res) return cb(fail('unreachable', 'Art Frames injoignable : ' + (err ? err.message : 'pas de réponse')));
+    var s = res.status, data: any = null, ok = true;
+    if (s === 0) return cb(fail('unreachable', 'Art Frames injoignable'));
+    try { data = JSON.parse(res.body); } catch (e) { ok = false; }
+    if (s < 200 || s >= 300) return cb(refusal(s, ok && data ? str(data.status) : ''));
+    if (!ok || !data || typeof data !== 'object') return cb(fail('format', 'réponse illisible : est-ce bien Art Frames ?'));
+    cb(null, data);
+  });
+}
+
+// Adresse absolue d'une vignette : tile_url est relative à l'adresse d'Art Frames ; gardée telle quelle (son « v » rend l'URL immuable).
+export function absoluteUrl(cfg: ArtFramesConfig, rel: string): string {
+  return /^https?:\/\//i.test(rel) ? rel : cfg.url + (rel.charAt(0) === '/' ? '' : '/') + rel;
+}
+
+function toArtwork(cfg: ArtFramesConfig, a: any): Artwork | null {
+  if (!a || typeof a.id !== 'string' || !a.id) return null;
+  return { id: a.id, title: str(a.title), artist: str(a.artist), tileUrl: a.tile_url ? absoluteUrl(cfg, str(a.tile_url)) : '' };
+}
+
+function toNamed(v: any): { id: string; name: string } | null {
+  return v && typeof v.id === 'string' ? { id: v.id, name: str(v.name) || v.id } : null;
+}
+
+// GET /state?tv= : ce que la TV montre d'après Art Frames (jamais contactée). checkedAt dit l'âge de la lecture.
+export function getState(http: Http, cfg: ArtFramesConfig | null, tv: string, cb: Callback<TvState>): Abortable {
+  return call(http, cfg, 'GET', '/state?tv=' + encodeURIComponent(tv || 'main'), undefined, function (err, j) {
+    if (err) return cb(err);
+    var t = toNamed(j.tv);
+    if (!t) return cb(fail('format', 'état illisible'));
+    var p = j.pause;
+    cb(null, {
+      tv: t,
+      power: j.power === 'on' || j.power === 'standby' ? j.power : null,
+      artMode: typeof j.art_mode === 'boolean' ? j.art_mode : null,
+      checkedAt: typeof j.checked_at === 'string' ? j.checked_at : null,
+      screen: toNamed(j.screen),
+      artwork: toArtwork(cfg!, j.artwork),
+      pause: p && typeof p.reason === 'string' ? { reason: p.reason, until: typeof p.until === 'string' ? p.until : null } : null,
+      artworkOfDay: toArtwork(cfg!, j.artwork_of_day)
+    });
+  });
+}
+
+// GET /artworks?cursor= : « Ma sélection », la plus récente d'abord, 24 par page. cursor null : première page.
+export function listArtworks(http: Http, cfg: ArtFramesConfig | null, cursor: string | null, cb: Callback<ArtworkPage>): Abortable {
+  return call(http, cfg, 'GET', '/artworks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), undefined, function (err, j) {
+    if (err) return cb(err);
+    if (!(j.artworks instanceof Array)) return cb(fail('format', 'liste d’œuvres illisible'));
+    var out: Artwork[] = [];
+    for (var i = 0; i < j.artworks.length; i++) { var a = toArtwork(cfg!, j.artworks[i]); if (a) out.push(a); }
+    cb(null, { artworks: out, nextCursor: typeof j.next_cursor === 'string' && j.next_cursor ? j.next_cursor : null });
+  });
+}
+
+// GET /layouts : écrans installés (l'écran intégré « Artwork » n'y est pas).
+export function listLayouts(http: Http, cfg: ArtFramesConfig | null, cb: Callback<Layout[]>): Abortable {
+  return call(http, cfg, 'GET', '/layouts', undefined, function (err, j) {
+    if (err) return cb(err);
+    if (!(j.layouts instanceof Array)) return cb(fail('format', 'liste d’écrans illisible'));
+    var out: Layout[] = [];
+    for (var i = 0; i < j.layouts.length; i++) {
+      var l = j.layouts[i];
+      if (l && typeof l.id === 'string') out.push({ id: l.id, name: str(l.name) || l.id, ready: l.ready !== false });
+    }
+    cb(null, out);
+  });
+}
+
+// POST /show : une œuvre ou un écran, tout de suite, puis tenu (hold). Rend l'identifiant de la tâche (202), à suivre par getJob.
+// Ne réveille jamais la TV et ne quitte pas un programme : en mode TV, la tâche finit « refused » (watching).
+export function show(http: Http, cfg: ArtFramesConfig | null, req: ShowRequest, cb: Callback<string>): Abortable {
+  if (!req || !req.artwork === !req.layout) { cb(fail('invalid', 'une œuvre ou un écran, pas les deux')); return NOOP; }
+  var body: any = { tv: req.tv || 'main' };
+  if (req.artwork) body.artwork = req.artwork; else body.layout = req.layout;
+  if (req.hold) body.hold = req.hold;
+  return call(http, cfg, 'POST', '/show', body, function (err, j) {
+    if (err) return cb(err);
+    if (typeof j.job !== 'string' || !j.job) return cb(fail('format', 'tâche illisible'));
+    cb(null, j.job);
+  });
+}
+
+// POST /resume : fin de la pause, le programme reprend au prochain passage du planificateur (œuvre du jour).
+export function resume(http: Http, cfg: ArtFramesConfig | null, tv: string, cb: Callback<void>): Abortable {
+  return call(http, cfg, 'POST', '/resume', { tv: tv || 'main' }, function (err) { err ? cb(err) : cb(null); });
+}
+
+// GET /jobs/<id> : suivi d'un « afficher ». Gardées en mémoire par Art Frames : un 404 (unknown-job) après un redémarrage.
+export function getJob(http: Http, cfg: ArtFramesConfig | null, id: string, cb: Callback<Job>): Abortable {
+  return call(http, cfg, 'GET', '/jobs/' + encodeURIComponent(id), undefined, function (err, j) {
+    if (err) return cb(err);
+    var st = j.state;
+    if (st !== 'queued' && st !== 'running' && st !== 'shown' && st !== 'refused') return cb(fail('format', 'tâche illisible'));
+    cb(null, { id: str(j.id) || id, tv: str(j.tv), state: st, reason: typeof j.reason === 'string' ? j.reason : null, message: str(j.message) });
+  });
+}
+
+// Bouton « Tester » des Réglages : GET /ping avec le jeton ({"status": "ok"}).
+export function testConnection(http: Http, cfg: ArtFramesConfig | null, cb: Callback<void>): Abortable {
+  return call(http, cfg, 'GET', '/ping', undefined, function (err, j) {
+    if (err) return cb(err);
+    if (j.status !== 'ok') return cb(fail('format', 'réponse inattendue : est-ce bien Art Frames ?'));
+    cb(null);
+  });
+}

@@ -7,6 +7,7 @@ import { fillIds } from '../catalog/model';
 import { knownApp } from '../catalog/known-apps';
 import { HaSettings, ScenesView, createScenesView } from './scenes';
 import { OverseerrSettings, createOverseerrView } from './overseerr';
+import { ArtFramesSettings, createArtFramesView } from './artframes';
 import { WallpaperSettings, createWallpaperView } from './wallpaper';
 
 // Une ligne de la section « Apps intégrées » : l'état vient du registre (modules/), le propriétaire persiste.
@@ -27,6 +28,7 @@ export interface SettingsOptions {
   onModuleSettings?: (id: string) => void;   // réglages propres d'un module autre que Scènes (ex. Plex) : le propriétaire les ouvre
   ha?: HaSettings;                           // réglages du module Scènes (Home Assistant), ouverts depuis « Apps intégrées »
   ov?: OverseerrSettings;                    // réglages du module Overseerr (adresse, clé, test), ouverts depuis « Apps intégrées »
+  af?: ArtFramesSettings;                    // réglages du module Art Frames (adresse, jeton, test), ouverts depuis « Apps intégrées »
   wp?: WallpaperSettings;                    // section « Fond d'écran » (Unsplash) ; absente sans clé = ligne non proposée
   moduleEnabled?: (id: string) => boolean;   // état relu en quittant les réglages d'un module (la saisie peut le rendre « configuré »)
   onClose: () => void;
@@ -220,6 +222,7 @@ export function createSettings(opts: SettingsOptions): Panel {
       }
       else if (m.id === 'scenes' && opts.ha) openScenes();
       else if (m.id === 'overseerr' && opts.ov) openOverseerr();
+      else if (m.id === 'artframes' && opts.af) openArtFrames();
       else if (opts.onModuleSettings) opts.onModuleSettings(m.id);
     } else return false;
     render();
@@ -273,6 +276,13 @@ export function createSettings(opts: SettingsOptions): Panel {
     if (!opts.ov) return;
     view = createOverseerrView(doc, opts.ov, render);
     viewTitle = 'Overseerr';
+    render();
+  }
+
+  function openArtFrames(): void {
+    if (!opts.af) return;
+    view = createArtFramesView(doc, opts.af, render);
+    viewTitle = 'Art Frames';
     render();
   }
 

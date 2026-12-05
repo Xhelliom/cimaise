@@ -127,6 +127,51 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden}
 <script src="/__mocks/preview.js"></script>
 </body></html>`;
 
+// Art Frames dans l'aperçu : maquette de /api/v1 servie par CE serveur sous /__artframes, nourrie des réponses enregistrées sur
+// la branche du lot « API de pilotage » d'art-frames (mocks/artframes/api.json). Aucun serveur réel, aucun secret : le jeton
+// de la maquette (« maquette-apercu ») est pré-rempli si les Réglages sont vides ; un autre jeton reçoit 401 comme le vrai.
+const AF_TOKEN = 'maquette-apercu';
+const afSessionScript = async () => [`try{var k='cimaise.v1',d=JSON.parse(localStorage.getItem(k)||'null')||{version:1,prefs:{}};d.prefs=d.prefs||{};if(!d.prefs.artframesUrl||!d.prefs.artframesToken){d.prefs.artframesUrl=location.origin+'/__artframes';d.prefs.artframesToken=${JSON.stringify(AF_TOKEN)};localStorage.setItem(k,JSON.stringify(d));}}catch(e){}`, 'text/javascript'];
+const afTile = (title, n) => `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="240" y="145" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`;
+export const artframesMock = (method, url, auth, body) => {
+  const fx = JSON.parse(readFileSync(`${root}mocks/artframes/api.json`, 'utf8'));
+  const send = (name) => [fx[name].status, fx[name].body];
+  const u = new URL(url, 'http://maquette'), path = u.pathname.replace(/^\/__artframes/, '');
+  if (!path.startsWith('/api/v1/')) return [404, { status: 'not-found' }];
+  if (auth !== 'Bearer ' + AF_TOKEN) return send('signed-out');
+  const arts = fx.artworks.body.artworks;
+  const tile = /^\/api\/v1\/artworks\/([^/]+)\/tile\.jpg$/.exec(path);
+  if (tile && method === 'GET') {
+    const i = arts.findIndex((a) => a.id === tile[1]);
+    return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afTile(arts[i].title, i), 'image/svg+xml'];
+  }
+  const route = method + ' ' + path;
+  if (route === 'GET /api/v1/ping') return send('ping');
+  if (route === 'GET /api/v1/state') return u.searchParams.get('tv') && u.searchParams.get('tv') !== 'main' ? send('state-unknown-tv') : send('state');
+  if (route === 'GET /api/v1/artworks') return u.searchParams.get('cursor') ? send('artworks-bad-cursor') : send('artworks');
+  if (route === 'GET /api/v1/layouts') return send('layouts');
+  if (route === 'POST /api/v1/resume') return send('resume');
+  if (route === 'POST /api/v1/show') {
+    let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
+    if (!b || !b.artwork === !b.layout) return send('show-bad-request');
+    if (b.hold && !['next-change', 'hour', 'resumed'].includes(b.hold)) return send('show-bad-hold');
+    if (b.artwork && !arts.some((a) => a.id === b.artwork)) return send('show-unknown-artwork');
+    if (b.layout && !fx.layouts.body.layouts.some((l) => l.id === b.layout)) return [404, { status: 'unknown-layout' }];
+    return [202, { job: 'maquette-1' }];
+  }
+  if (route === 'GET /api/v1/jobs/maquette-1') return [200, { ...fx['job-shown'].body, id: 'maquette-1' }];
+  if (method === 'GET' && path.startsWith('/api/v1/jobs/')) return send('job-unknown');
+  return [404, { status: 'not-found' }];
+};
+const artframesRoute = (req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    const [status, out, type] = artframesMock(req.method, req.url, req.headers.authorization, Buffer.concat(chunks).toString('utf8'));
+    res.writeHead(status, { 'content-type': type || 'application/json', 'cache-control': 'no-store' }).end(type ? out : JSON.stringify(out));
+  });
+};
+
 const routes = {
   '/': async () => [SHELL, 'text/html'],
   '/__mocks/mocks.js': async () => [await bundle('mocks/src/index.ts'), 'text/javascript'],
@@ -134,9 +179,10 @@ const routes = {
   '/__mocks/ha-session.js': haSessionScript,
   '/__mocks/overseerr-session.js': overseerrSessionScript,
   '/__mocks/unsplash-session.js': unsplashSessionScript,
+  '/__mocks/artframes-session.js': afSessionScript,
   '/__mocks/preview.js': async () => [await bundle('mocks/src/preview.ts'), 'text/javascript'],
   '/app/index.html': async () => [
-    readFileSync(`${root}apps/tv/index.html`, 'utf8').replace('<head>', '<head>\n<script src="/__mocks/mocks.js"></script>\n<script src="/__mocks/plex-session.js"></script>\n<script src="/__mocks/ha-session.js"></script>\n<script src="/__mocks/overseerr-session.js"></script>\n<script src="/__mocks/unsplash-session.js"></script>'),
+    readFileSync(`${root}apps/tv/index.html`, 'utf8').replace('<head>', '<head>\n<script src="/__mocks/mocks.js"></script>\n<script src="/__mocks/plex-session.js"></script>\n<script src="/__mocks/ha-session.js"></script>\n<script src="/__mocks/overseerr-session.js"></script>\n<script src="/__mocks/unsplash-session.js"></script>\n<script src="/__mocks/artframes-session.js"></script>'),
     'text/html',
   ],
   '/app/app.js': async () => [await bundle('apps/tv/src/index.ts'), 'text/javascript'],
@@ -180,6 +226,7 @@ export function startDevServer({ port = 5173 } = {}) {
     const url = (req.url ?? '/').split('?')[0];
     if (url.startsWith('/__overseerr/')) { overseerrProxy(req, res); return; }
     if (url.startsWith('/__ha/')) { haProxy(req, res); return; }
+    if (url.startsWith('/__artframes/')) { artframesRoute(req, res); return; }
     const route = routes[url] ?? mockupRoute(url) ?? logoRoute(url);
     if (!route) { res.writeHead(404).end('introuvable'); return; }
     try {
