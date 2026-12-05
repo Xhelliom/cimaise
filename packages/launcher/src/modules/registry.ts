@@ -32,10 +32,10 @@ export var MODULES: ModuleDef[] = [
     configured: function (p) { return overseerrConfigFrom(p) !== null; }
   },
   {
-    // Pilotage du mode Art (Art Frames, homelab). Pas encore de tuile ni de chunk (écran à venir) : seulement ses réglages.
+    // Pilotage du mode Art (Art Frames, homelab) : tuile, chunk artframes.js (écran Ma sélection / Écrans) et réglages.
     // Sans adresse ni jeton (Réglages ou artframes.env du paquet), le module est masqué. Test en ligne plutôt qu'un import
     // de artframesConfigFrom (même règle, vérifiée par tests/modules.test.mjs) : ~0,25 Ko de moins dans app.js.
-    id: 'artframes', name: 'Art Frames', tileId: null, chunk: null, settings: 'artframes',
+    id: 'artframes', name: 'Art Frames', tileId: 'artframes', chunk: 'artframes', settings: 'artframes',
     configured: function (p) {
       var w: any = typeof window !== 'undefined' ? window : {}, c = w.__cimaiseArtFrames;
       return !!(p.artframesUrl && p.artframesToken) || !!(c && c.url && c.token);

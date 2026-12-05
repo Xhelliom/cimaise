@@ -11,6 +11,7 @@ export function defaultCatalog(): CatalogEntry[] {
   return [
     { id: 'plex', name: 'Plex intégré', color: '#e5a00d', type: 'interne' },
     { id: 'overseerr', name: 'Overseerr', color: '#6366f1', type: 'interne' },   // masquée tant qu'Overseerr n'est pas configuré
+    { id: 'artframes', name: 'Art Frames', color: '#7a5a2a', type: 'interne' },  // masquée sans adresse ni jeton Art Frames
     tv('Plex officiel', '#3a3d42'),
     tv('Netflix', '#e50914'),
     tv('YouTube', '#c4302b'),

@@ -41,17 +41,19 @@ test('registre : chaque module déclare id, nom, chunk, section de réglages et 
   assert.equal(M.moduleById('nope'), null);
 });
 
-test('Art Frames : masqué sans adresse ni jeton, activé avec les deux (Réglages ou paquet), pas de tuile ni de chunk', () => {
+test('Art Frames : masqué sans adresse ni jeton, activé avec les deux (Réglages ou paquet), tuile et chunk artframes', () => {
   const af = M.moduleById('artframes');
-  assert.deepEqual([af.tileId, af.chunk, af.settings], [null, null, 'artframes']);
+  assert.deepEqual([af.tileId, af.chunk, af.settings], ['artframes', 'artframes', 'artframes']);
   assert.equal(M.moduleEnabled('artframes', {}), false);
   assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: '' }), false);
   assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: 't' }), true);
   assert.equal(M.moduleEnabled('artframes', { artframesUrl: 'http://af:8765', artframesToken: 't', modules: { artframes: false } }), false);
   globalThis.window = { __cimaiseArtFrames: { url: 'http://af:8765', token: 't' } };
   try { assert.equal(M.moduleEnabled('artframes', {}), true, 'jeton fourni par le paquet'); } finally { delete globalThis.window; }
-  assert.deepEqual(M.visibleCatalog([PLEX, NF], {}).map((e) => e.id), ['plex', 'nf'], 'aucune tuile ajoutée');
-  assert.equal(M.addNewTiles([PLEX, NF], { artframesUrl: 'http://af', artframesToken: 't' }), null);
+  assert.equal(M.addNewTiles([PLEX, NF], {}), null, 'non configuré : aucune tuile ajoutée');
+  const added = M.addNewTiles([PLEX, NF], { artframesUrl: 'http://af', artframesToken: 't' });
+  assert.deepEqual(added.map((e) => e.id), ['artframes', 'plex', 'nf'], 'configuré : tuile ajoutée en tête');
+  assert.deepEqual(M.visibleCatalog(added, {}).map((e) => e.id), ['plex', 'nf'], 'adresse retirée : tuile masquée');
 });
 
 test('défauts : Plex activé ; Scènes seulement si Home Assistant est configuré ; choix explicite prioritaire', () => {
