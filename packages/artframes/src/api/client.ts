@@ -110,6 +110,7 @@ export function show(http: Http, cfg: ArtFramesConfig | null, req: ShowRequest, 
   var body: any = { tv: req.tv || 'main' };
   if (req.artwork) body.artwork = req.artwork; else body.layout = req.layout;
   if (req.hold) body.hold = req.hold;
+  if (req.artMode) body.artMode = true;
   return call(http, cfg, 'POST', '/show', body, function (err, j) {
     if (err) return cb(err);
     if (typeof j.job !== 'string' || !j.job) return cb(fail('format', 'tâche illisible'));
@@ -127,8 +128,11 @@ export function getJob(http: Http, cfg: ArtFramesConfig | null, id: string, cb: 
   return call(http, cfg, 'GET', '/jobs/' + encodeURIComponent(id), undefined, function (err, j) {
     if (err) return cb(err);
     var st = j.state;
-    if (st !== 'queued' && st !== 'running' && st !== 'shown' && st !== 'refused') return cb(fail('format', 'tâche illisible'));
-    cb(null, { id: str(j.id) || id, tv: str(j.tv), state: st, reason: typeof j.reason === 'string' ? j.reason : null, message: str(j.message) });
+    if (st !== 'queued' && st !== 'running' && st !== 'shown' && st !== 'refused' && st !== 'unconfirmed') return cb(fail('format', 'tâche illisible'));
+    cb(null, {
+      id: str(j.id) || id, tv: str(j.tv), state: st, reason: typeof j.reason === 'string' ? j.reason : null, message: str(j.message),
+      artMode: typeof j.art_mode === 'string' ? j.art_mode : null
+    });
   });
 }
 

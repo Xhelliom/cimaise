@@ -1208,3 +1208,34 @@ branche `homelab`). Aucun écran pour l'instant : l'écran Art Frames (rangées 
   que l'import de `artframesConfigFrom` (−0,18 Ko). Le client n'est pas dans `app.js` (test de build). `settings.js` +3,2 Ko
   (48,0 Ko, chargé à la première ouverture des Réglages) : réglages et `testConnection`. Rien au démarrage : aucune requête,
   aucune minuterie. Le reste du client (≈ 3 Ko) attend le chunk de l'écran (C2).
+
+## 2026-12-05 — Écran Art Frames : choisir une œuvre ou un écran (C2)
+
+Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv.md` du dépôt art-frames, V1 « quatre gestes »).
+
+- **Écran** (`packages/artframes/src/ui/home.ts`, chunk `apps/tv/src/chunks/artframes.ts`) : en tête, ce que la Frame montre
+  (œuvre « titre — artiste » ou écran), son état (mode Art, mode TV, veille, « choisi jusqu'à 17:30 ») et l'œuvre du jour ;
+  rangée « Ma sélection » (vignettes 480×270, `createRow` de tv-core, pages de 24 au fil du focus par curseur) ; rangée
+  « Écrans » limitée à Matin, Météo, Actualités, Photos, **prêts seulement**, dans cet ordre et en français (l'API rend les
+  noms anglais). Badge « Affichée » sur ce que la Frame montre. Pastille « Revenir à l'œuvre du jour » (Haut depuis la 1re
+  rangée) : `POST /resume`. Retour n'est pas consommé : le routeur dépile, **rien n'est envoyé** ; le suivi en cours s'arrête.
+- **Afficher** : OK → `POST /show` puis `GET /jobs/<id>` chaque seconde (45 s au plus) ; un seul envoi à la fois. Résultat
+  en une ligne : « Sur la Frame maintenant : … », « Refusé : » + motif en clair (veille, programme en cours, écran à régler,
+  file pleine…), « Envoyé, mais la TV n'a pas confirmé le mode Art », tâche oubliée. L'état est relu après chaque résultat.
+- **Bascule en mode Art** : `artMode: true` est envoyé, car la carte art-frames « Basculer en mode Art sur une demande
+  d'affichage explicite de l'API » (AF4) **existe** : codée sur sa branche (a47b71f), **pas encore fusionnée** ni essayée sur
+  la Frame. Le client gère aussi l'état `unconfirmed` et `art_mode` d'AF4. Un Art Frames sans AF4 ignore le champ (vérifié
+  dans `api_web.py` d'a7bca9a) : avec Cimaise affichée, la TV est en mode TV, la tâche finit « Refusé : un programme est en
+  cours ». L'option `artMode: false` du panneau (dite « S'affichera en mode Art : … ») reste pour ce cas, non câblée.
+- **Vignettes** : la route exige `Authorization`, donc XHR `responseType = 'blob'` puis `URL.createObjectURL`
+  (`api/tile.ts`), lues seulement pour les tuiles posées (visibles + marge), libérées (`revokeObjectURL`) à plus de 12 œuvres
+  du focus, à la sortie de l'écran et quand il est recouvert. **Non vérifié sur Tizen 5** (blob XHR et `blob:` dans `<img>`).
+- **CSS** : en chaîne dans `home.ts`, injectée par le chunk, comme Overseerr (la chaîne tsc → esbuild n'importe pas de
+  `.css` ; un `artframes.css` partirait dans `app.css`). Aucun filtre ni flou ; un dégradé fixe sous le titre des œuvres.
+- **Coût** (build du 05/12) : `app.js` 49 789 o (48,62 Ko), **+351 o** par rapport à la carte précédente (49 438 o) : tuile
+  du catalogue, branche d'ouverture et chargeur paresseux. `app.css` inchangé. Chunk `artframes.js` **22,58 Ko** (23 121 o),
+  chargé à la première ouverture seulement : écran, CSS et client complet. Au démarrage : aucune requête, aucune minuterie.
+- **Tuile** : « Art Frames », fond #7a5a2a, sans logo (nom en blanc). Ajoutée en tête d'un catalogue enregistré quand le
+  module est configuré (`addNewTiles`), masquée sinon.
+- **Non fait** : capture de l'aperçu (Chromium headless indisponible sur cette machine, Chrome ne joint pas le serveur local
+  depuis le bac à sable) ; essai sur la Frame et contre un vrai Art Frames.

@@ -44,8 +44,13 @@ export interface TvState {
 
 // Durée de l'affichage choisi : jusqu'au prochain changement (défaut, 4 h au plus), une heure, ou jusqu'à « reprendre ».
 export type Hold = 'next-change' | 'hour' | 'resumed';
-// Une œuvre OU un écran, jamais les deux.
-export interface ShowRequest { tv?: string; artwork?: string; layout?: string; hold?: Hold; }
+// Une œuvre OU un écran, jamais les deux. artMode : une TV allumée en mode TV (Cimaise affichée) passe en mode Art pour
+// montrer le choix (AF4, branche « Basculer en mode Art » d'art-frames) ; un Art Frames plus ancien ignore le champ.
+export interface ShowRequest { tv?: string; artwork?: string; layout?: string; hold?: Hold; artMode?: boolean; }
 
-// Suivi d'un « afficher » : queued, running, shown ou refused (reason : watching, asleep, unknown, unpaired, changed…).
-export interface Job { id: string; tv: string; state: 'queued' | 'running' | 'shown' | 'refused'; reason: string | null; message: string; }
+// Suivi d'un « afficher » : queued, running, shown, refused (reason : watching, asleep, unknown, unpaired, changed…) ou,
+// avec artMode seulement, unconfirmed (la TV n'a pas répondu). artMode : switched, already, tv-mode, unconfirmed, ou null.
+export interface Job {
+  id: string; tv: string; state: 'queued' | 'running' | 'shown' | 'refused' | 'unconfirmed'; reason: string | null; message: string;
+  artMode: string | null;
+}

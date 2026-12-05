@@ -128,6 +128,9 @@ test('afficher : POST /api/v1/show en JSON (œuvre ou écran, hold), 202 → ide
   const h2 = one('show-layout');
   await sync((cb) => api.show(h2, CFG, { tv: 'salon', layout: 'photos' }, cb));
   assert.deepEqual(JSON.parse(h2.calls[0].body), { tv: 'salon', layout: 'photos' });
+  const h3 = one('show');
+  await sync((cb) => api.show(h3, CFG, { artwork: id, artMode: true }, cb));
+  assert.deepEqual(JSON.parse(h3.calls[0].body), { tv: 'main', artwork: id, artMode: true }, 'bascule en mode Art (AF4)');
 });
 
 test('afficher : ni œuvre ni écran, ou les deux → refusé sans requête', async () => {
@@ -165,7 +168,11 @@ test('tâches : GET /api/v1/jobs/<id> affichée, refusée avec motif, oubliée (
   const [err, j] = await sync((cb) => api.getJob(http, CFG, FX.show.body.job, cb));
   assert.equal(err, null);
   assert.equal(http.calls[0].url, 'http://af.example.test:8765/api/v1/jobs/' + FX.show.body.job);
-  assert.deepEqual(j, { id: FX.show.body.job, tv: 'main', state: 'shown', reason: null, message: FX['job-shown'].body.message });
+  assert.deepEqual(j, { id: FX.show.body.job, tv: 'main', state: 'shown', reason: null, message: FX['job-shown'].body.message, artMode: null });
+  // AF4 (docs/api.md de la branche « Basculer en mode Art ») : état unconfirmed et champ art_mode.
+  const body = JSON.stringify({ id: 'u', tv: 'main', state: 'unconfirmed', reason: 'unconfirmed', message: 'm', art_mode: 'unconfirmed' });
+  const [, u] = await sync((cb) => api.getJob(fakeHttp([[/jobs/, { status: 200, body }]]), CFG, 'u', cb));
+  assert.deepEqual([u.state, u.reason, u.artMode], ['unconfirmed', 'unconfirmed', 'unconfirmed']);
   const [, r] = await sync((cb) => api.getJob(one('job-refused'), CFG, 'k', cb));
   assert.deepEqual([r.state, r.reason], ['refused', 'asleep']);
   assert.ok(r.message);

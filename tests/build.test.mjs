@@ -15,7 +15,7 @@ before(() => {
 
 test('build produit un bundle initial, une seule feuille CSS et un chunk par module différé', () => {
   const files = readdirSync('apps/tv/dist').filter((f) => /\.(js|css)$/.test(f));
-  assert.deepEqual(files.sort(), ['app.css', 'app.js', 'overseerr.js', 'plex.js', 'settings.js']);
+  assert.deepEqual(files.sort(), ['app.css', 'app.js', 'artframes.js', 'overseerr.js', 'plex.js', 'settings.js']);
   assert.deepEqual(readdirSync('apps/blank/dist').filter((f) => /\.(js|css)$/.test(f)).sort(), ['app.css', 'app.js']);
 });
 
@@ -27,10 +27,14 @@ test('Plex et réglages ne sont pas dans le JS initial mais dans leur chunk', ()
   assert.ok(readFileSync('apps/tv/dist/settings.js', 'utf8').includes('couvrir les apps install'));
 });
 
-test('Art Frames : ni client ni réglages dans le JS initial (seulement l’entrée du registre), jamais de jeton dans dist', () => {
+test('Art Frames : ni client, ni écran, ni réglages dans le JS initial (seulement la tuile et le registre), jamais de jeton dans dist', () => {
   const app = readFileSync('apps/tv/dist/app.js', 'utf8');
   assert.ok(!app.includes('Art Frames injoignable') && !app.includes('queue-full'), 'client Art Frames dans app.js');
   assert.ok(!app.includes('Jeton d'), 'réglages Art Frames dans app.js');
+  assert.ok(!/Ma s(é|\\xE9)lection/.test(app) && !app.includes('.af-row'), 'écran Art Frames dans app.js');
+  assert.ok(!readFileSync('apps/tv/dist/app.css', 'utf8').includes('.af-'), 'CSS de l’écran dans app.css');
+  const chunk = readFileSync('apps/tv/dist/artframes.js', 'utf8');
+  assert.ok(/Ma s(é|\\xE9)lection/.test(chunk) && chunk.includes('.af-row') && chunk.includes('Art Frames injoignable'), 'écran, CSS et client dans artframes.js');
   const settings = readFileSync('apps/tv/dist/settings.js', 'utf8');
   assert.ok(settings.includes('Art Frames injoignable') && settings.includes('Jeton d'), 'test de connexion et réglages dans settings.js');
   for (const f of readdirSync('apps/tv/dist').filter((x) => x.endsWith('.js'))) assert.ok(!readFileSync('apps/tv/dist/' + f, 'utf8').includes('__cimaiseArtFrames={'), f);
