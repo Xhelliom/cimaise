@@ -3,6 +3,7 @@
 // Chargée avec le chunk Réglages, jamais au démarrage.
 import { OverseerrSettings, ServiceLabels, createServiceView } from './overseerr';
 import { ScenesView } from './scenes';
+import { RelaisDeps } from './pairing';
 
 // url : adresse enregistrée (vide sinon, pas d'adresse par défaut) ; key : jeton saisi dans les Réglages (vide sinon) ;
 // packaged : le paquet fournit un jeton (artframes.env), jamais transmis à la vue.
@@ -17,11 +18,11 @@ export function normalizeArtFramesUrl(v: string): string {
 }
 
 var LABELS: ServiceLabels = {
-  service: 'Art Frames', urlPrompt: 'Adresse d’Art Frames (ex. 192.168.1.10:8765)', keyName: 'Jeton',
+  service: 'Art Frames', urlPrompt: 'Adresse d’Art Frames (ex. frames.maison.lan)', keyName: 'Jeton',
   keyPrompt: 'Jeton d’appareil (Art Frames › Serveur › Appareils)', missing: 'Renseigne l’adresse et le jeton.',
   normalizeUrl: normalizeArtFramesUrl
 };
 
-export function createArtFramesView(doc: Document, s: ArtFramesSettings, redraw: () => void): ScenesView {
-  return createServiceView(doc, s, LABELS, redraw);
+export function createArtFramesView(doc: Document, s: ArtFramesSettings, redraw: () => void, relais?: RelaisDeps): ScenesView {
+  return createServiceView(doc, s, LABELS, redraw, relais);
 }

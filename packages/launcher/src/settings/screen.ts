@@ -9,6 +9,7 @@ import { HaSettings, ScenesView, createScenesView } from './scenes';
 import { OverseerrSettings, createOverseerrView } from './overseerr';
 import { ArtFramesSettings, createArtFramesView } from './artframes';
 import { WallpaperSettings, createWallpaperView } from './wallpaper';
+import { RelaisDeps } from './pairing';
 
 // Une ligne de la section « Apps intégrées » : l'état vient du registre (modules/), le propriétaire persiste.
 export interface ModuleRow { id: string; name: string; enabled: boolean; hasSettings: boolean; }
@@ -30,6 +31,7 @@ export interface SettingsOptions {
   ov?: OverseerrSettings;                    // réglages du module Overseerr (adresse, clé, test), ouverts depuis « Apps intégrées »
   af?: ArtFramesSettings;                    // réglages du module Art Frames (adresse, jeton, test), ouverts depuis « Apps intégrées »
   wp?: WallpaperSettings;                    // section « Fond d'écran » (Unsplash) ; absente sans clé = ligne non proposée
+  relais?: RelaisDeps;                       // relais LAN (cimaise.v1 relaisUrl) : ligne « Depuis le téléphone » ; absent = pas de ligne
   moduleEnabled?: (id: string) => boolean;   // état relu en quittant les réglages d'un module (la saisie peut le rendre « configuré »)
   onClose: () => void;
   doc?: Document;
@@ -61,6 +63,13 @@ var CSS =
   '.reglages .deja{font-size:26px;color:rgba(255,255,255,.5)}' +
   '.reglages .clavier-zone{position:absolute;left:120px;top:190px}' +   // clavier à l'écran (Scènes, Overseerr) sous le titre
   '.reglages .rang{width:48px;font-size:28px;font-weight:500;color:rgba(255,255,255,.5)}' +
+  // « Depuis le téléphone » : QR (SVG du relais, net à toute taille) et code, sans animation.
+  '.reglages .appairage{position:absolute;left:120px;top:190px;display:flex;align-items:center}' +
+  '.reglages .appairage .qr{width:480px;height:480px;border-radius:24px;background:#fff}' +
+  '.reglages .appairage .texte{margin-left:72px;width:880px}' +
+  '.reglages .appairage .consigne{font-size:40px;font-weight:300}' +
+  '.reglages .appairage .code{margin:32px 0;font-size:96px;font-weight:500;letter-spacing:12px}' +
+  '.reglages .appairage .aide{font-size:28px;font-weight:300;color:rgba(255,255,255,.6)}' +
   '.reglages .champ{flex:none;width:720px;height:64px;box-sizing:border-box;padding:0 24px;border:0;border-radius:20px;background:#fff;color:#111;font:500 30px Outfit,sans-serif}';
 
 var CHIPS = ['Couleur', 'Déplacer', 'Retirer'];
@@ -266,7 +275,7 @@ export function createSettings(opts: SettingsOptions): Panel {
 
   function openScenes(): void {
     if (!opts.ha) return;
-    view = createScenesView(doc, opts.ha, render);
+    view = createScenesView(doc, opts.ha, render, opts.relais);
     viewTitle = 'Scènes';
     view.open();
     render();
@@ -274,14 +283,14 @@ export function createSettings(opts: SettingsOptions): Panel {
 
   function openOverseerr(): void {
     if (!opts.ov) return;
-    view = createOverseerrView(doc, opts.ov, render);
+    view = createOverseerrView(doc, opts.ov, render, opts.relais);
     viewTitle = 'Overseerr';
     render();
   }
 
   function openArtFrames(): void {
     if (!opts.af) return;
-    view = createArtFramesView(doc, opts.af, render);
+    view = createArtFramesView(doc, opts.af, render, opts.relais);
     viewTitle = 'Art Frames';
     render();
   }
@@ -296,6 +305,7 @@ export function createSettings(opts: SettingsOptions): Panel {
 
   // Retour depuis les réglages d'un module : l'interrupteur reflète l'état enregistré (saisir la clé peut activer le module).
   function closeView(): void {
+    if (view && view.close) view.close();   // arrête l'interrogation du relais si un QR était affiché
     view = null;
     if (opts.moduleEnabled) for (var i = 0; i < mods.length; i++) mods[i].enabled = opts.moduleEnabled(mods[i].id);
   }
@@ -368,6 +378,6 @@ export function createSettings(opts: SettingsOptions): Panel {
   return {
     el: el,
     onKey: press,
-    destroy: function () { if (style.parentNode) style.parentNode.removeChild(style); }
+    destroy: function () { closeView(); if (style.parentNode) style.parentNode.removeChild(style); }
   };
 }

@@ -19,6 +19,7 @@ import { createOverseerrProbePanel } from '../../../../packages/widgets/src/over
 import { xhrHttp } from '../../../../packages/widgets/src/xhr';
 import { saveStored } from '../../../../packages/tv-core/src/storage';
 import { WallpaperSettings } from '../../../../packages/launcher/src/settings/wallpaper';
+import { RelaisDeps } from '../../../../packages/launcher/src/settings/pairing';
 import { normalizeWallpaper, packagedKey } from '../../../../packages/launcher/src/wallpaper/model';
 import { loadTopics, skipWallpaper } from '../../../../packages/launcher/src/wallpaper/daily';
 
@@ -119,6 +120,13 @@ function wallpaperSettings(): WallpaperSettings | undefined {
   };
 }
 
+// Relais LAN (server/relais) : adresse dans cimaise.v1 relaisUrl, pré-remplie par le paquet (relais.env). Absente : pas de
+// ligne « Depuis le téléphone ». Même XHR que les autres réglages : rien de neuf dans le chunk, rien dans app.js.
+function relaisDeps(): RelaisDeps | undefined {
+  var u = loadStored().prefs.relaisUrl;
+  return typeof u === 'string' && /^https?:\/\/\S+$/.test(u) ? { url: u, http: xhrHttp } : undefined;
+}
+
 function createPanel(arg: SettingsArg): Panel {
   var current = arg.catalog;
   return createSettings({
@@ -136,6 +144,7 @@ function createPanel(arg: SettingsArg): Panel {
     ov: overseerrSettings(),
     af: artframesSettings(),
     wp: wallpaperSettings(),
+    relais: relaisDeps(),
     moduleEnabled: arg.moduleEnabled,
     modules: arg.modules,
     onModule: arg.onModule && function (id, on) {

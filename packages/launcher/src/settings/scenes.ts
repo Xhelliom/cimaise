@@ -5,6 +5,7 @@ import { createKeyboard, Keyboard } from '../../../tv-core/src/keyboard';
 import { Scene } from '../../../widgets/src/ha';
 import { MAX_SCENES, areasOf, countByArea, groupByArea, filterScenes, addChosen, removeChosen, moveChosen, normalizeUrl } from '../../../widgets/src/scenes';
 import { ROW_H, scrollOffset } from './model';
+import { RelaisDeps, Pairing, PairValues, startPairing } from './pairing';
 
 export interface HaSettings {
   url: string;
@@ -15,7 +16,7 @@ export interface HaSettings {
   listScenes: (cb: (err: Error | null, scenes?: Scene[]) => void) => void;
 }
 
-interface Row { kind: 'url' | 'token' | 'load' | 'room' | 'search' | 'chosen' | 'cand' | 'head' | 'opt'; id?: string; name?: string; n?: number; }
+interface Row { kind: 'url' | 'token' | 'phone' | 'load' | 'room' | 'search' | 'chosen' | 'cand' | 'head' | 'opt'; id?: string; name?: string; n?: number; }
 
 var CHIPS = ['Monter', 'Descendre', 'Retirer'];
 
@@ -26,9 +27,11 @@ export interface ScenesView {
   editing(): boolean;
   menuOpen(): boolean;            // liste déroulante des pièces ouverte : Retour la ferme au lieu de quitter la section
   open(): void;                   // à l'ouverture de la section : charge les scènes si Home Assistant est configuré
+  close?(): void;                 // à la sortie de la section : arrête tout travail en cours (appairage par téléphone)
 }
 
-export function createScenesView(doc: Document, ha: HaSettings, redraw: () => void): ScenesView {
+// relais : adresse du relais LAN (cimaise.v1 relaisUrl) ; absent = pas de ligne « Depuis le téléphone ».
+export function createScenesView(doc: Document, ha: HaSettings, redraw: () => void, relais?: RelaisDeps): ScenesView {
   var url = ha.url, token = ha.token, chosen = ha.chosen.slice(0, MAX_SCENES);
   var scenes: Scene[] = [], loaded = false, status = '';
   var area: string | null = null, query = '';
@@ -36,6 +39,29 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
   var edit: { field: 'url' | 'token'; input: HTMLInputElement } | null = null;
   var kb: Keyboard | null = null, kbNote: HTMLElement | null = null;   // recherche : clavier à l'écran de tv-core (l'<input> n'ouvre pas le clavier Samsung)
   var menu = -1;                                                       // liste déroulante des pièces : option focalisée, -1 = fermée
+  var phone = !!(relais && relais.url), pair: Pairing | null = null;
+  var FIXED = phone ? 6 : 5;                                           // lignes avant les scènes choisies ; Pièce = FIXED - 2
+
+  function settlePair(): void {
+    if (pair && !pair.active()) { if (pair.status()) status = pair.status(); pair = null; }
+  }
+
+  function startPhone(): void {
+    status = '';
+    pair = startPairing(doc, relais as RelaisDeps, 'Home Assistant', [
+      { id: 'url', label: 'Adresse', placeholder: url || 'http://homeassistant.local:8123' },
+      { id: 'token', label: 'Jeton d’accès longue durée', secret: true, placeholder: 'Profil › Sécurité › Jetons' }
+    ], received, function () { settlePair(); redraw(); });
+    settlePair();
+  }
+
+  // Valeurs du téléphone : enregistrées comme une saisie, puis chargement des scènes (le « Tester » de Home Assistant).
+  function received(v: PairValues): void {
+    url = normalizeUrl(v.url || '');
+    token = (v.token || '').replace(/\s+/g, '');
+    ha.onConfig(url, token);
+    load();
+  }
 
   function div(cls: string, text?: string): HTMLElement {
     var d = doc.createElement('div');
@@ -50,7 +76,9 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
   }
 
   function rows(): Row[] {
-    var r: Row[] = [{ kind: 'url' }, { kind: 'token' }, { kind: 'load' }, { kind: 'room' }, { kind: 'search' }];
+    var r: Row[] = [{ kind: 'url' }, { kind: 'token' }];
+    if (phone) r.push({ kind: 'phone' });
+    r.push({ kind: 'load' }, { kind: 'room' }, { kind: 'search' });
     for (var i = 0; i < chosen.length; i++) r.push({ kind: 'chosen', id: chosen[i], name: nameOf(chosen[i]) });
     var list = filterScenes(scenes, area, query), rest: Scene[] = [];
     for (var j = 0; j < list.length; j++) if (chosen.indexOf(list[j].id) < 0) rest.push(list[j]);
@@ -163,6 +191,7 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
 
   function render(): HTMLElement {
     if (kbBox) return kbBox;
+    if (pair) return pair.render();
     var inMenu = menu >= 0;
     if (!inMenu) settle();
     var rs = inMenu ? options() : rows(), at = inMenu ? menu : sel;
@@ -176,13 +205,14 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
       var label = '', val = '';
       if (r.kind === 'url') { label = 'Adresse'; val = url || 'Non définie'; }
       else if (r.kind === 'token') { label = 'Jeton'; val = token ? '••••••••' : 'Non défini'; }
+      else if (r.kind === 'phone') label = 'Depuis le téléphone';
       else if (r.kind === 'load') label = 'Charger les scènes';
       else if (r.kind === 'room') { label = 'Pièce'; val = area === null ? 'Toutes' : area; }
       else if (r.kind === 'search') { label = 'Recherche'; val = query || 'Aucune'; }
       else label = r.name || '';
       if (r.kind === 'opt') val = '' + r.n;
       if (r.kind === 'opt' && r.id === (area === null ? undefined : area) ) line.appendChild(div('rang', '✓'));
-      if (r.kind === 'chosen') line.appendChild(div('rang', '✓ ' + (i - 4)));
+      if (r.kind === 'chosen') line.appendChild(div('rang', '✓ ' + (i - FIXED + 1)));
       line.appendChild(div('nom', label));
       if (r.kind === 'chosen') {
         if (on) for (var c = 0; c < CHIPS.length; c++) line.appendChild(div('puce' + (chip === c ? ' focus' : ''), CHIPS[c]));
@@ -201,12 +231,16 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
 
   function press(k: Key): boolean {
     if (kb) { kb.handleKey(k); return true; }   // clavier à l'écran : maître jusqu'à « valider » ou Retour
+    if (pair) {                                 // QR à l'écran : seul Retour compte (arrête l'interrogation)
+      if (k === 'back') { pair.stop(); pair = null; status = ''; redraw(); }
+      return true;
+    }
     if (menu >= 0) {
       var os = options();
       if (k === 'up' || k === 'down') menu = Math.max(0, Math.min(os.length - 1, menu + (k === 'up' ? -1 : 1)));
       else if (k === 'enter' || k === 'back') {
         if (k === 'enter') area = os[menu].id === undefined ? null : (os[menu].id as string);
-        menu = -1; offset = 0; sel = 3;
+        menu = -1; offset = 0; sel = FIXED - 2;
       } else return false;
       redraw();
       return true;
@@ -231,6 +265,7 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
       if (r.kind === 'url' || r.kind === 'token') { startEdit(r.kind); return true; }
       if (r.kind === 'search') { startKeyboard(); return true; }
       if (r.kind === 'load') { load(); return true; }
+      if (r.kind === 'phone') { startPhone(); redraw(); return true; }
       if (r.kind === 'room') { var os2 = options(), cur = 0; for (var q = 1; q < os2.length; q++) if (os2[q].id === area) cur = q; menu = cur; offset = 0; }
       else if (r.kind === 'cand') {
         var next = addChosen(chosen, r.id as string);
@@ -260,9 +295,10 @@ export function createScenesView(doc: Document, ha: HaSettings, redraw: () => vo
   return {
     render: render,
     press: press,
-    status: function () { return status; },
+    status: function () { return pair ? pair.status() : status; },
     editing: function () { return edit !== null || kb !== null; },
-    menuOpen: function () { return menu >= 0; },
-    open: function () { if (configured() && !loaded) load(); }
+    menuOpen: function () { return menu >= 0 || pair !== null; },   // Retour arrête l'appairage au lieu de quitter la section
+    open: function () { if (configured() && !loaded) load(); },
+    close: function () { if (pair) { pair.stop(); pair = null; } }
   };
 }

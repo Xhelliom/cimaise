@@ -172,6 +172,19 @@ const artframesRoute = (req, res) => {
   });
 };
 
+// Relais LAN dans l'aperçu : le vrai relais (server/relais, en mémoire) monté sous /__relais de CE serveur. relaisUrl est
+// pré-rempli si vide ; la « page téléphone » est /__relais/p/<id> (lien du QR), à ouvrir dans un autre onglet. Aucun secret.
+let relay;
+const relaisRoute = async (req, res) => {
+  if (!relay) {
+    const { createRelay } = await import('../../server/relais/server.mjs');
+    relay = createRelay({ publicUrl: `http://${req.headers.host}/__relais` });
+  }
+  req.url = req.url.slice('/__relais'.length) || '/';
+  relay.server.emit('request', req, res);
+};
+const relaisSessionScript = async () => [`try{var k='cimaise.v1',d=JSON.parse(localStorage.getItem(k)||'null')||{version:1,prefs:{}};d.prefs=d.prefs||{};if(!d.prefs.relaisUrl){d.prefs.relaisUrl=location.origin+'/__relais';localStorage.setItem(k,JSON.stringify(d));}}catch(e){}`, 'text/javascript'];
+
 const routes = {
   '/': async () => [SHELL, 'text/html'],
   '/__mocks/mocks.js': async () => [await bundle('mocks/src/index.ts'), 'text/javascript'],
@@ -180,9 +193,10 @@ const routes = {
   '/__mocks/overseerr-session.js': overseerrSessionScript,
   '/__mocks/unsplash-session.js': unsplashSessionScript,
   '/__mocks/artframes-session.js': afSessionScript,
+  '/__mocks/relais-session.js': relaisSessionScript,
   '/__mocks/preview.js': async () => [await bundle('mocks/src/preview.ts'), 'text/javascript'],
   '/app/index.html': async () => [
-    readFileSync(`${root}apps/tv/index.html`, 'utf8').replace('<head>', '<head>\n<script src="/__mocks/mocks.js"></script>\n<script src="/__mocks/plex-session.js"></script>\n<script src="/__mocks/ha-session.js"></script>\n<script src="/__mocks/overseerr-session.js"></script>\n<script src="/__mocks/unsplash-session.js"></script>\n<script src="/__mocks/artframes-session.js"></script>'),
+    readFileSync(`${root}apps/tv/index.html`, 'utf8').replace('<head>', '<head>\n<script src="/__mocks/mocks.js"></script>\n<script src="/__mocks/plex-session.js"></script>\n<script src="/__mocks/ha-session.js"></script>\n<script src="/__mocks/overseerr-session.js"></script>\n<script src="/__mocks/unsplash-session.js"></script>\n<script src="/__mocks/artframes-session.js"></script>\n<script src="/__mocks/relais-session.js"></script>'),
     'text/html',
   ],
   '/app/app.js': async () => [await bundle('apps/tv/src/index.ts'), 'text/javascript'],
@@ -227,6 +241,7 @@ export function startDevServer({ port = 5173 } = {}) {
     if (url.startsWith('/__overseerr/')) { overseerrProxy(req, res); return; }
     if (url.startsWith('/__ha/')) { haProxy(req, res); return; }
     if (url.startsWith('/__artframes/')) { artframesRoute(req, res); return; }
+    if (url.startsWith('/__relais/')) { relaisRoute(req, res); return; }
     const route = routes[url] ?? mockupRoute(url) ?? logoRoute(url);
     if (!route) { res.writeHead(404).end('introuvable'); return; }
     try {

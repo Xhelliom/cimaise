@@ -4,6 +4,7 @@ import { Key } from '../../../tv-core/src/keys';
 import { createKeyboard, Keyboard } from '../../../tv-core/src/keyboard';
 import { ROW_H } from './model';
 import { ScenesView } from './scenes';
+import { RelaisDeps, Pairing, PairValues, startPairing } from './pairing';
 
 export interface OverseerrSettings {
   url: string;                                                        // adresse enregistrée, sinon l'adresse par défaut
@@ -15,7 +16,7 @@ export interface OverseerrSettings {
 }
 
 type Field = 'url' | 'key';
-var ROWS: Array<Field | 'test'> = ['url', 'key', 'test'];
+type Row = Field | 'phone' | 'test';
 
 // Adresse saisie à la télécommande : espaces retirés, « https:// » ajouté sans schéma, pas de « / » final ; vide reste vide.
 export function normalizeOverseerrUrl(v: string): string {
@@ -40,14 +41,40 @@ var OVERSEERR_LABELS: ServiceLabels = {
   keyPrompt: 'Clé API (Overseerr › Paramètres › Général)', missing: 'Renseigne l’adresse et la clé.', normalizeUrl: normalizeOverseerrUrl
 };
 
-export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw: () => void): ScenesView {
-  return createServiceView(doc, ov, OVERSEERR_LABELS, redraw);
+export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw: () => void, relais?: RelaisDeps): ScenesView {
+  return createServiceView(doc, ov, OVERSEERR_LABELS, redraw, relais);
 }
 
-export function createServiceView(doc: Document, ov: OverseerrSettings, lb: ServiceLabels, redraw: () => void): ScenesView {
+// relais : adresse du relais LAN (cimaise.v1 relaisUrl) ; absent = pas de ligne « Depuis le téléphone ».
+export function createServiceView(doc: Document, ov: OverseerrSettings, lb: ServiceLabels, redraw: () => void, relais?: RelaisDeps): ScenesView {
   var url = ov.url, key = ov.key;
   var sel = 0, status = '', busy = false;
   var kb: Keyboard | null = null, kbBox: HTMLElement | null = null, field: Field = 'url';
+  var ROWS: Row[] = relais && relais.url ? ['url', 'key', 'phone', 'test'] : ['url', 'key', 'test'];
+  var pair: Pairing | null = null;
+
+  // Fin d'appairage (valeurs reçues, expiration, erreur) : le QR disparaît, son message d'état éventuel reste affiché.
+  function settlePair(): void {
+    if (pair && !pair.active()) { if (pair.status()) status = pair.status(); pair = null; }
+  }
+
+  function startPhone(): void {
+    status = '';
+    pair = startPairing(doc, relais as RelaisDeps, lb.service, [
+      { id: 'url', label: 'Adresse', placeholder: url || lb.normalizeUrl('serveur.maison.lan') },
+      { id: 'key', label: lb.keyName, secret: true }
+    ], received, function () { settlePair(); redraw(); });
+    settlePair();
+  }
+
+  // Valeurs du téléphone : mêmes normalisations qu'au clavier, enregistrées, puis « Tester » (le secret n'est jamais affiché).
+  function received(v: PairValues): void {
+    url = lb.normalizeUrl(v.url || '');
+    key = (v.key || '').replace(/\s+/g, '');
+    ov.onConfig(url, key);
+    sel = ROWS.indexOf('test');
+    test();
+  }
 
   function div(cls: string, text?: string): HTMLElement {
     var d = doc.createElement('div');
@@ -98,10 +125,12 @@ export function createServiceView(doc: Document, ov: OverseerrSettings, lb: Serv
 
   function render(): HTMLElement {
     if (kbBox) return kbBox;
+    if (pair) return pair.render();
     var vue = div('vue'), list = div('liste');
     for (var i = 0; i < ROWS.length; i++) {
       var r = ROWS[i], on = i === sel, line = div('ligne' + (on ? ' focus' : ''));
       if (r === 'test') line.appendChild(div('nom', 'Tester la connexion'));
+      else if (r === 'phone') line.appendChild(div('nom', 'Depuis le téléphone'));
       else {
         line.appendChild(div('nom', r === 'url' ? 'Adresse' : lb.keyName));
         line.appendChild(div('puce' + (on ? ' focus' : ''), r === 'url' ? (url || 'Non définie') : (key ? '••••••••' : ov.packaged ? 'Fournie par le paquet' : 'Non définie')));
@@ -116,10 +145,15 @@ export function createServiceView(doc: Document, ov: OverseerrSettings, lb: Serv
 
   function press(k: Key): boolean {
     if (kb) { kb.handleKey(k); return true; }   // clavier à l'écran : maître jusqu'à « valider » ou Retour
+    if (pair) {                                 // QR à l'écran : seul Retour compte (arrête l'interrogation)
+      if (k === 'back') { pair.stop(); pair = null; status = ''; redraw(); }
+      return true;
+    }
     if (k === 'up' || k === 'down') sel = Math.max(0, Math.min(ROWS.length - 1, sel + (k === 'up' ? -1 : 1)));
     else if (k === 'enter') {
       var r = ROWS[sel];
       if (r === 'test') test();
+      else if (r === 'phone') startPhone();
       else { startKeyboard(r); return true; }
     } else if (k !== 'left' && k !== 'right') return false;
     redraw();
@@ -129,9 +163,10 @@ export function createServiceView(doc: Document, ov: OverseerrSettings, lb: Serv
   return {
     render: render,
     press: press,
-    status: function () { return kb ? '' : status; },
+    status: function () { return kb ? '' : pair ? pair.status() : status; },
     editing: function () { return kb !== null; },
-    menuOpen: function () { return false; },
-    open: function () {}
+    menuOpen: function () { return pair !== null; },   // Retour arrête l'appairage au lieu de quitter la section
+    open: function () {},
+    close: function () { if (pair) { pair.stop(); pair = null; } }
   };
 }
