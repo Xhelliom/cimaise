@@ -1260,3 +1260,29 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Image.** `.github/workflows/relais-image.yml` : sur push de `main` touchant `server/relais/**`, tests puis build
   amd64 + arm64 vers `ghcr.io/xhelliom/cimaise-relais:0.1.<numéro de run>`, manifeste commun (modèle :
   `homelab-images.yml` du fork art-frames). Pas de tag `latest` : Flux suit les versions.
+
+## 2026-12-05 — Réglages : « Depuis le téléphone » (Overseerr, Art Frames, Scènes)
+
+- **Quoi.** Une ligne « Depuis le téléphone » dans les sections Overseerr, Art Frames et Scènes (Home Assistant), **seulement
+  si `cimaise.v1` a un `relaisUrl`**. Entrée : `POST /api/pair` au relais (champs adresse + secret), puis écran QR
+  (`<img src=…/qr.svg>`, l'adresse est celle de `relaisUrl`, pas `qrUrl`, pour rester sur une origine déclarée), code
+  à 6 signes et « Scanne avec ton téléphone ». La TV interroge `GET /api/pair/<code>?s=…` toutes les 2 s (`setTimeout`
+  chaîné, jamais deux requêtes en vol, XHR à rappels de `widgets/xhr`, ES5). À réception : mêmes normalisations qu'au
+  clavier, enregistrement (`onConfig`), puis « Tester » (Overseerr, Art Frames) ou « Charger les scènes » (HA).
+- **Arrêt de l'interrogation.** Retour pendant le QR (la section reste ouverte), sortie de la section ou fermeture des
+  Réglages (`ScenesView.close`, appelé par `closeView` et `destroy`), délai `expiresIn` atteint, `404` (expiré) ou `403`.
+  Minuteur coupé et requête en cours abandonnée (`abort`).
+- **Secrets.** Le `tvSecret` et les valeurs reçues ne sont jamais affichés ni journalisés : les messages d'état sont des
+  textes fixes ; la clé reste masquée (`••••••••`) comme après une saisie au clavier.
+- **Adresse du relais.** `.local/relais.env` (`RELAIS_URL`) → `local-config.mjs` (7ᵉ argument, passé par `package.sh`) :
+  `relaisUrl` pré-rempli dans `cimaise.v1` **s'il est vide** (non secret), origine ajoutée au `config.xml` de la copie
+  empaquetée seulement. Aperçu : le vrai relais (`server/relais/server.mjs`, en mémoire) est monté sous `/__relais` du
+  serveur de dev ; la page téléphone est le lien du QR (`/__relais/p/<id>`), à ouvrir dans un autre onglet.
+- **Unsplash non traité** : la section Fond d'écran n'a aucun champ de clé (clé fournie par le paquet seulement, section
+  absente sinon) ; y ajouter la saisie par téléphone demanderait d'abord une saisie manuelle de clé. Hors carte.
+- **Art Frames.** Exemple d'adresse du clavier : « ex. frames.maison.lan » (au lieu d'une IP).
+- **Coût.** `app.js` **inchangé à l'octet** (49 789 o, même SHA-256 avant/après ; test de build : ni `/api/pair`, ni
+  `relaisUrl`, ni `appairage` dans `app.js`). `settings.js` : 49 239 → 53 562 o (+4,3 Ko, +1,5 Ko gzip), chargé à la
+  première ouverture des Réglages seulement. Aucune requête tant que la ligne n'est pas choisie.
+- **Non fait** : capture de l'aperçu (pas de Chromium headless ici, Chrome ne joint pas le serveur local) ; essai sur la
+  Frame (rendu du SVG en `<img>` sous Tizen 5 à vérifier).
