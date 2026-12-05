@@ -25,7 +25,26 @@ export function normalizeOverseerrUrl(v: string): string {
   return u.replace(/\/+$/, '');
 }
 
+// Libellés d'une section « adresse + secret + Tester » : Overseerr (clé API) et Art Frames (jeton d'appareil) partagent la vue.
+export interface ServiceLabels {
+  service: string;                // nom affiché (« Overseerr répond. »)
+  urlPrompt: string;              // titre du clavier pour l'adresse
+  keyName: string;                // nom de la ligne du secret
+  keyPrompt: string;              // titre du clavier pour le secret
+  missing: string;                // « Tester » sans adresse ou sans secret
+  normalizeUrl: (v: string) => string;
+}
+
+var OVERSEERR_LABELS: ServiceLabels = {
+  service: 'Overseerr', urlPrompt: 'Adresse d’Overseerr', keyName: 'Clé API',
+  keyPrompt: 'Clé API (Overseerr › Paramètres › Général)', missing: 'Renseigne l’adresse et la clé.', normalizeUrl: normalizeOverseerrUrl
+};
+
 export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw: () => void): ScenesView {
+  return createServiceView(doc, ov, OVERSEERR_LABELS, redraw);
+}
+
+export function createServiceView(doc: Document, ov: OverseerrSettings, lb: ServiceLabels, redraw: () => void): ScenesView {
   var url = ov.url, key = ov.key;
   var sel = 0, status = '', busy = false;
   var kb: Keyboard | null = null, kbBox: HTMLElement | null = null, field: Field = 'url';
@@ -40,13 +59,13 @@ export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw
   function startKeyboard(f: Field): void {
     field = f;
     var box = div('clavier');
-    box.appendChild(div('etat', f === 'url' ? 'Adresse d’Overseerr' : 'Clé API (Overseerr › Paramètres › Général)'));
+    box.appendChild(div('etat', f === 'url' ? lb.urlPrompt : lb.keyPrompt));
     var host = div('clavier-zone');
     box.appendChild(host);
     kbBox = box;
     kb = createKeyboard({
       container: host, doc: doc, layout: 'technique', value: f === 'url' ? url : key,
-      placeholder: f === 'url' ? 'https://…' : 'Clé API',
+      placeholder: f === 'url' ? lb.normalizeUrl('…') : lb.keyName,
       onSubmit: function (v) { endKeyboard(v); },
       onCancel: function () { endKeyboard(null); }
     });
@@ -57,7 +76,7 @@ export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw
     if (kb) kb.destroy();
     kb = null; kbBox = null;
     if (v !== null) {
-      if (field === 'url') url = normalizeOverseerrUrl(v);
+      if (field === 'url') url = lb.normalizeUrl(v);
       else key = v.replace(/\s+/g, '');
       status = '';
       ov.onConfig(url, key);
@@ -66,13 +85,13 @@ export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw
   }
 
   function test(): void {
-    if (!url || (!key && !ov.packaged)) { status = 'Renseigne l’adresse et la clé.'; return; }
+    if (!url || (!key && !ov.packaged)) { status = lb.missing; return; }
     if (busy) return;
     busy = true;
     status = 'Test en cours…';
     ov.test(url, key, function (err, text) {
       busy = false;
-      status = err ? 'Échec : ' + err.message : text || 'Overseerr répond.';
+      status = err ? 'Échec : ' + err.message : text || lb.service + ' répond.';
       redraw();
     });
   }
@@ -84,7 +103,7 @@ export function createOverseerrView(doc: Document, ov: OverseerrSettings, redraw
       var r = ROWS[i], on = i === sel, line = div('ligne' + (on ? ' focus' : ''));
       if (r === 'test') line.appendChild(div('nom', 'Tester la connexion'));
       else {
-        line.appendChild(div('nom', r === 'url' ? 'Adresse' : 'Clé API'));
+        line.appendChild(div('nom', r === 'url' ? 'Adresse' : lb.keyName));
         line.appendChild(div('puce' + (on ? ' focus' : ''), r === 'url' ? (url || 'Non définie') : (key ? '••••••••' : ov.packaged ? 'Fournie par le paquet' : 'Non définie')));
       }
       line.style.top = i * ROW_H + 'px';

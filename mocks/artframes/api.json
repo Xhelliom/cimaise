@@ -1,0 +1,261 @@
+{
+ "_source": "Réponses enregistrées le 05/12/2026 sur art-frames, branche board/lot-api-de-pilotage-etat-affichage-mode-art-a3c57d (a7bca9a), avec le client de test Flask (create_app testing=True, TV factice) ; sauf _from_docs, repris de docs/api.md faute de cas reproductible dans le test.",
+ "_from_docs": [
+  "show-needs-setup",
+  "show-queue-full",
+  "too-many-tries",
+  "setup"
+ ],
+ "ping": {
+  "status": 200,
+  "body": {
+   "status": "ok"
+  }
+ },
+ "unauthorized": {
+  "status": 401,
+  "body": {
+   "status": "signed-out"
+  }
+ },
+ "signed-out": {
+  "status": 401,
+  "body": {
+   "status": "signed-out"
+  }
+ },
+ "state": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T08:00:00+01:00",
+   "pause": null,
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   }
+  }
+ },
+ "state-unknown-tv": {
+  "status": 404,
+  "body": {
+   "status": "unknown-tv"
+  }
+ },
+ "artworks": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "",
+     "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+     "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+     "title": "Blue"
+    },
+    {
+     "artist": "",
+     "id": "b541d54b-1568-4f03-8a4c-6dec8490daba",
+     "tile_url": "/api/v1/artworks/b541d54b-1568-4f03-8a4c-6dec8490daba/tile.jpg?v=0",
+     "title": "Red"
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ "artworks-bad-cursor": {
+  "status": 400,
+  "body": {
+   "status": "bad-cursor"
+  }
+ },
+ "layouts": {
+  "status": 200,
+  "body": {
+   "layouts": [
+    {
+     "id": "morning",
+     "name": "Morning",
+     "ready": true
+    },
+    {
+     "id": "news",
+     "name": "News",
+     "ready": true
+    },
+    {
+     "id": "photos",
+     "name": "Photos",
+     "ready": true
+    }
+   ]
+  }
+ },
+ "show": {
+  "status": 202,
+  "body": {
+   "job": "7WePw6u5up_d"
+  }
+ },
+ "job-shown": {
+  "status": 200,
+  "body": {
+   "id": "7WePw6u5up_d",
+   "message": "The TV confirmed this artwork is selected.",
+   "reason": null,
+   "state": "shown",
+   "tv": "main"
+  }
+ },
+ "state-held": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "artist": "",
+    "id": "b541d54b-1568-4f03-8a4c-6dec8490daba",
+    "tile_url": "/api/v1/artworks/b541d54b-1568-4f03-8a4c-6dec8490daba/tile.jpg?v=0",
+    "title": "Red"
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T15:17:12.639924+00:00",
+   "pause": {
+    "reason": "hold",
+    "until": "2026-12-05T16:17:12.603951+00:00"
+   },
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   }
+  }
+ },
+ "show-bad-request": {
+  "status": 400,
+  "body": {
+   "status": "bad-request"
+  }
+ },
+ "show-bad-hold": {
+  "status": 400,
+  "body": {
+   "status": "bad-hold"
+  }
+ },
+ "show-unknown-artwork": {
+  "status": 404,
+  "body": {
+   "status": "unknown-artwork"
+  }
+ },
+ "resume": {
+  "status": 200,
+  "body": {
+   "status": "resumed"
+  }
+ },
+ "job-unknown": {
+  "status": 404,
+  "body": {
+   "status": "unknown-job"
+  }
+ },
+ "show-layout": {
+  "status": 202,
+  "body": {
+   "job": "k9LFa-kt7p8O"
+  }
+ },
+ "job-refused": {
+  "status": 200,
+  "body": {
+   "id": "k9LFa-kt7p8O",
+   "message": "The TV is asleep. Use Wake TV, then show the preview again.",
+   "reason": "asleep",
+   "state": "refused",
+   "tv": "main"
+  }
+ },
+ "state-standby": {
+  "status": 200,
+  "body": {
+   "art_mode": false,
+   "artwork": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T15:17:13.321998+00:00",
+   "pause": {
+    "reason": "standby",
+    "until": null
+   },
+   "power": "standby",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   }
+  }
+ },
+ "show-needs-setup": {
+  "status": 409,
+  "body": {
+   "status": "needs-setup"
+  }
+ },
+ "show-queue-full": {
+  "status": 429,
+  "body": {
+   "status": "queue-full"
+  }
+ },
+ "too-many-tries": {
+  "status": 429,
+  "body": {
+   "status": "too-many-tries"
+  },
+  "retry_after": "60"
+ },
+ "setup": {
+  "status": 401,
+  "body": {
+   "status": "setup"
+  }
+ }
+}

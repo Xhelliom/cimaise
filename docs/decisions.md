@@ -1174,3 +1174,37 @@ La carte du fond Unsplash a été mergée (25f2022) avant que sa branche reçoiv
   9,5 Mo avant et après, image 177 Ko. **L'échec https a pris 1568 ms** (et non ~30 ms) : la photo n'arrive qu'à +2145 ms.
   Le coût « ~30 ms » ci-dessus n'est donc pas garanti. Rien de bloquant (l'accueil est interactif à +340 ms), mais si ce
   délai se répète, piste à trancher par Stéphane : mémoriser que cette TV refuse le https et demander le http d'abord.
+
+## 2026-12-05 — Module Art Frames : client de l'API, réglages et pré-remplissage
+
+Première carte Cimaise (C1) du pilotage d'Art Frames depuis la TV (conclusion : `docs/pilotage-tv.md` du dépôt art-frames,
+branche `homelab`). Aucun écran pour l'instant : l'écran Art Frames (rangées Ma sélection et Écrans) est la carte suivante (C2).
+
+- **Contrat** : `docs/api.md` de la branche du lot « API de pilotage » d'art-frames (`board/lot-api-de-pilotage-etat-affichage-mode-art-a3c57d`,
+  a7bca9a), **pas encore fusionnée** sur `homelab` ni publiée sur GitHub. Le client a été écrit contre ce contrat et contre des
+  **réponses enregistrées** sur cette branche avec le client de test Flask (TV factice, `create_app(testing=True)`) :
+  `mocks/artframes/api.json`. Trois refus (`needs-setup`, `queue-full`, `too-many-tries`) et `setup` sont repris du contrat,
+  faute de cas reproductible dans le test (`_from_docs`). **Jamais appelé contre un vrai serveur.** À revérifier à la fusion.
+- **Client** (`packages/artframes/src/api/`) : sur le modèle d'Overseerr, XHR à rappels, ni Promise ni fetch (Tizen 5, ES5).
+  `getState`, `listArtworks` (curseur, 24 par page), `listLayouts`, `show` (une œuvre **ou** un écran, `hold`), `resume`,
+  `getJob`, et `testConnection` (`GET /api/v1/ping`) pour le bouton Tester. En-tête `Authorization: Bearer <jeton>`. Les refus
+  sont ramenés à un code (`unauthorized`, `throttled`, `busy`, `invalid`, `not-found`, `needs-setup`…) avec le `status` JSON
+  d'Art Frames en `reason`. Le jeton n'entre dans aucun message ; le client ne journalise rien (test).
+  `artMode` (bascule en mode Art, AF4) n'est pas envoyé : il n'existe pas encore côté Art Frames.
+- **Vignettes** : `tile_url` est rendue absolue. Elle exige l'en-tête `Authorization`, donc un `<img src>` ne suffit pas :
+  l'écran (C2) devra la charger en XHR `blob` (à vérifier sur Tizen 5).
+- **Réglages** : Réglages › Apps intégrées › Art Frames : adresse (`http://` ajouté, Art Frames sert du HTTP sur le LAN) et
+  jeton d'appareil (Art Frames › Serveur › Appareils), au clavier à l'écran, bouton Tester. Même vue que les réglages Overseerr
+  (`createServiceView`, libellés propres) : pas de deuxième vue à maintenir. Enregistrés dans `cimaise.v1`
+  (`artframesUrl`, `artframesToken`).
+- **Registre** : entrée `artframes` sans tuile ni chunk. **Masqué** sans adresse ni jeton (Réglages ou paquet).
+- **Pré-remplissage** : `.local/artframes.env` (`ARTFRAMES_URL`, `ARTFRAMES_TOKEN`) est lu par `local-config.mjs` (6e argument,
+  passé par `package.sh`) : `window.__cimaiseArtFrames` en mémoire, jamais dans `localStorage`, et `<access origin>` de l'hôte
+  ajouté au `config.xml` **de la copie seulement** (Art Frames n'envoie pas d'en-tête CORS). Jamais dans `dist/` ni dans git
+  (tests). Le jeton est en clair dans le `.wgt`, le même compromis que pour Home Assistant et Overseerr (29/10).
+- **Aperçu** (`npm run dev`) : maquette de `/api/v1` sous `/__artframes`, nourrie des mêmes réponses enregistrées, avec un jeton
+  de maquette pré-rempli si les Réglages sont vides (vignettes : SVG 480×270 de couleur unie).
+- **Coût** : `app.js` +0,23 Ko (48,3 Ko minifié, budget 100) : seule l'entrée du registre, avec un test en ligne plutôt
+  que l'import de `artframesConfigFrom` (−0,18 Ko). Le client n'est pas dans `app.js` (test de build). `settings.js` +3,2 Ko
+  (48,0 Ko, chargé à la première ouverture des Réglages) : réglages et `testConnection`. Rien au démarrage : aucune requête,
+  aucune minuterie. Le reste du client (≈ 3 Ko) attend le chunk de l'écran (C2).

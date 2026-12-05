@@ -27,6 +27,15 @@ test('Plex et réglages ne sont pas dans le JS initial mais dans leur chunk', ()
   assert.ok(readFileSync('apps/tv/dist/settings.js', 'utf8').includes('couvrir les apps install'));
 });
 
+test('Art Frames : ni client ni réglages dans le JS initial (seulement l’entrée du registre), jamais de jeton dans dist', () => {
+  const app = readFileSync('apps/tv/dist/app.js', 'utf8');
+  assert.ok(!app.includes('Art Frames injoignable') && !app.includes('queue-full'), 'client Art Frames dans app.js');
+  assert.ok(!app.includes('Jeton d'), 'réglages Art Frames dans app.js');
+  const settings = readFileSync('apps/tv/dist/settings.js', 'utf8');
+  assert.ok(settings.includes('Art Frames injoignable') && settings.includes('Jeton d'), 'test de connexion et réglages dans settings.js');
+  for (const f of readdirSync('apps/tv/dist').filter((x) => x.endsWith('.js'))) assert.ok(!readFileSync('apps/tv/dist/' + f, 'utf8').includes('__cimaiseArtFrames={'), f);
+});
+
 test('budgets : JS initial < 100 Ko, .wgt < 1,5 Mo, pour les deux cibles', () => {
   for (const [app, wgt] of [['apps/tv', 'cimaise'], ['apps/blank', 'blank']]) {
     assert.ok(statSync(`${app}/dist/app.js`).size < 100 * 1024, app);

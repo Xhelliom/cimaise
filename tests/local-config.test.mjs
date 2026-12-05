@@ -104,3 +104,49 @@ test('overseerr.env : URL et clé en mémoire (window), origine déclarée dans 
   assert.ok(!readFileSync(join(app, 'config.xml'), 'utf8').includes('access'), 'source modifiée');
   assert.ok(!readFileSync('apps/tv/config.xml', 'utf8').includes('overseerr'), 'domaine Overseerr commité');
 });
+
+test('artframes.env : adresse et jeton en mémoire (window), origine déclarée dans le config.xml de la copie seulement', () => {
+  const d = sandboxDir(), app = mkApp(d), stage = join(d, 'stage');
+  writeFileSync(join(app, 'config.xml'), '<widget>\n  <name>x</name>\n</widget>\n');
+  const TOK = 'FAKE-ARTFRAMES-TOKEN-0123456789';
+  const env = join(d, 'artframes.env'); writeFileSync(env, `ARTFRAMES_URL=http://192.0.2.10:8765/\nARTFRAMES_TOKEN=${TOK}\n`);
+  const r = run(app, stage, join(d, 'absent.env'), join(d, 'absent.env'), join(d, 'absent.env'), env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!(r.stdout + r.stderr).includes(TOK), 'jeton dans la sortie du script');
+  assert.match(r.stdout, /Art Frames configuré/);
+  const code = readFileSync(join(stage, 'local-config.js'), 'utf8');
+  const w = {}; const m = new Map();
+  vm.runInNewContext(code, { window: w, localStorage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } });
+  assert.deepEqual(JSON.parse(JSON.stringify(w.__cimaiseArtFrames)), { url: 'http://192.0.2.10:8765/', token: TOK });
+  assert.equal(m.size, 0, 'Art Frames ne doit pas toucher localStorage');
+  assert.match(readFileSync(join(stage, 'config.xml'), 'utf8'), /<access origin="http:\/\/192\.0\.2\.10:8765" subdomains="false"\/>\n<\/widget>/);
+  assert.ok(!readFileSync(join(app, 'config.xml'), 'utf8').includes('access'), 'source modifiée');
+  assert.ok(!existsSync(join(app, 'local-config.js')), 'source modifiée');
+  assert.ok(!readFileSync('apps/tv/config.xml', 'utf8').includes('8765'), 'origine Art Frames commitée');
+});
+
+test('artframes.env incomplet : rien pour Art Frames ; adresse illisible : échec sans afficher le jeton', () => {
+  const d = sandboxDir(), app = mkApp(d);
+  const env = join(d, 'artframes.env'); writeFileSync(env, 'ARTFRAMES_URL=http://x:8765\n');
+  const r = run(app, join(d, 's1'), join(d, 'absent.env'), join(d, 'absent.env'), join(d, 'absent.env'), env);
+  assert.equal(r.status, 0);
+  assert.ok(!existsSync(join(d, 's1', 'local-config.js')));
+  const TOK = 'FAKE-ARTFRAMES-TOKEN-zz';
+  writeFileSync(env, `ARTFRAMES_URL=pas une url\nARTFRAMES_TOKEN=${TOK}\n`);
+  const r2 = run(app, join(d, 's2'), join(d, 'absent.env'), join(d, 'absent.env'), join(d, 'absent.env'), env);
+  assert.notEqual(r2.status, 0);
+  assert.ok(!(r2.stdout + r2.stderr).includes(TOK));
+});
+
+test('le jeton Art Frames ne vit que dans .local (ignoré par git) : ni dans git, ni dans dist, ni dans le script d’empaquetage', () => {
+  assert.equal(spawnSync('git', ['check-ignore', '-q', '.local/artframes.env']).status, 0, '.local/artframes.env suivi par git');
+  const tracked = spawnSync('git', ['ls-files'], { encoding: 'utf8' }).stdout.split('\n');
+  assert.ok(!tracked.some((f) => /artframes\.env$/.test(f)), 'artframes.env commité');
+  assert.ok(!tracked.some((f) => /(^|\/)local-config\.js$/.test(f)), 'local-config.js généré commité');
+  assert.match(readFileSync('scripts/tizen/package.sh', 'utf8'), /local-config\.mjs[^\n]*artframes\.env/);
+  // Le build ne lit jamais artframes.env : aucun fichier de dist ne pose window.__cimaiseArtFrames.
+  const walk = (p) => (statSync(p).isDirectory() ? readdirSync(p).flatMap((f) => walk(join(p, f))) : [p]);
+  if (existsSync('apps/tv/dist')) for (const f of walk('apps/tv/dist').filter((x) => !x.includes('.stage-app'))) {
+    assert.ok(!readFileSync(f, 'latin1').includes('__cimaiseArtFrames={'), f);
+  }
+});

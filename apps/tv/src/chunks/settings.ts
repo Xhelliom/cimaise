@@ -10,6 +10,10 @@ import { OverseerrSettings } from '../../../../packages/launcher/src/settings/ov
 import { testConnection } from '../../../../packages/overseerr/src/api/client';
 import { Http as OverseerrHttp } from '../../../../packages/overseerr/src/api/types';
 import { DEFAULT_OVERSEERR_URL, overseerrConfigFrom, saveOverseerrConfig } from '../../../../packages/overseerr/src/api/config';
+import { ArtFramesSettings } from '../../../../packages/launcher/src/settings/artframes';
+import { testConnection as testArtFrames } from '../../../../packages/artframes/src/api/client';
+import { Http as ArtFramesHttp } from '../../../../packages/artframes/src/api/types';
+import { artframesConfigFrom, saveArtFramesConfig } from '../../../../packages/artframes/src/api/config';
 import { loadStored } from '../../../../packages/tv-core/src/storage';
 import { createOverseerrProbePanel } from '../../../../packages/widgets/src/overseerr-probe';
 import { xhrHttp } from '../../../../packages/widgets/src/xhr';
@@ -82,6 +86,25 @@ function overseerrSettings(): OverseerrSettings {
     }
   };
 }
+// Réglages Art Frames : comme Overseerr. Le jeton ne sort d'ici que dans l'en-tête Authorization ; le texte du test n'en
+// contient rien. Le XHR des widgets sert de transport (déjà dans ce chunk) : pas de second transport.
+function artframesSettings(): ArtFramesSettings {
+  var p = loadStored().prefs;
+  var pkg = artframesConfigFrom(null);   // jeton du paquet (window.__cimaiseArtFrames) : signalé, jamais passé à la vue
+  return {
+    url: typeof p.artframesUrl === 'string' && p.artframesUrl ? p.artframesUrl : pkg ? pkg.url : '',
+    key: typeof p.artframesToken === 'string' ? p.artframesToken : '',
+    packaged: !!pkg,
+    onConfig: function (url, token) {
+      try { saveArtFramesConfig(url, token); } catch (e) { /* stockage refusé : valable pour cette session */ }
+    },
+    test: function (url, token, cb) {
+      testArtFrames(xhrHttp as ArtFramesHttp, { url: url, token: token || (pkg ? pkg.token : '') }, function (err) {
+        cb(err, err ? undefined : 'Art Frames joignable, jeton accepté.');
+      });
+    }
+  };
+}
 // Fond d'écran : section proposée seulement si le paquet fournit une clé Unsplash (window.__cimaiseUnsplash).
 function wallpaperSettings(): WallpaperSettings | undefined {
   var key = packagedKey();
@@ -111,6 +134,7 @@ function createPanel(arg: SettingsArg): Panel {
     },
     ha: arg.ha,
     ov: overseerrSettings(),
+    af: artframesSettings(),
     wp: wallpaperSettings(),
     moduleEnabled: arg.moduleEnabled,
     modules: arg.modules,
