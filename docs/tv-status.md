@@ -361,3 +361,11 @@ La Frame accepte la nouvelle chaîne aujourd'hui. Risque à garder en tête : si
 - **Correctif** : la VO vient d'abord du pays de production principal (`Country`, table courte), si une piste audio dans cette langue existe ; sinon repli sur l'ancien critère. Haunt donne désormais audio eng + sous-titres fra.
 
 **Non expliqué par le choix de pistes, non vérifié sur la Frame** : « anglais coché → film en français ». `chooseTracks` rend bien eng pour ce réglage (testé sur les pistes réelles). Si Stéphane l'avait réglé en « Ma langue = anglais » (mode VO), le défaut ci-dessus l'explique ; en mode personnalisé / choix explicite, la cause serait côté AVPlay (`selectTrack` saute la piste que `getCurrentStreamInfo` dit active). Le journal AVPlay (touche 0) trace maintenant « pistes voulues … ; AVPlay a1:… » avant `setSelectTrack` : à relire après un lancement de Haunt.
+
+### Plex sans internet : repli sur l'adresse locale (2026-12-07)
+
+**Réponse du serveur (depuis le PC, `scripts/plex/probe-lan.mjs`, plex.direct simulé injoignable)** : bibliothèques, En cours,
+Ajoutés récemment, une affiche (transcodeur photo) et les 64 premiers Ko d'un film passent en `http://<ip>:32400`. Ce PC est
+servi **sans authentification** (sans jeton ou jeton faux : 200), donc l'acceptation du jeton en http n'est pas prouvée.
+
+**Non testé sur la Frame** : DNS coupé, affiches et lecture AVPlay en http.

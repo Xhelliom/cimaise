@@ -2,12 +2,14 @@ import { Callback, Http, Identity, PlexError, ServerRef, Stream } from '../api/t
 import { directPlayUrl } from '../api/media';
 import { query, serverGet } from '../api/request';
 import { PlaybackPlan } from './decide';
+import { isLanUri } from '../api/lan';
 
 // Le jeton passe dans l'URL (AVPlay ne pose pas d'en-tête). L'URI du serveur doit être l'hôte *.plex.direct fourni par plex.tv :
 // son certificat est valide, une IP brute échoue en TLS. Le message d'erreur n'affiche jamais l'URI (elle contient l'IP).
 var PLEX_DIRECT = /^https:\/\/[^\/@?#]+\.plex\.direct(:\d+)?$/;
+// Seule exception : l'adresse http locale mémorisée avec la session (repli sans internet, api/lan.ts), jamais une autre IP.
 export function assertPlexDirect(server: ServerRef): void {
-  if (!PLEX_DIRECT.test(server.uri)) throw new Error('l’URI du serveur doit être une adresse *.plex.direct fournie par plex.tv, jamais une IP');
+  if (!PLEX_DIRECT.test(server.uri) && !(server.uri === server.local && isLanUri(server.local))) throw new Error('l’URI du serveur doit être une adresse *.plex.direct fournie par plex.tv, jamais une IP');
 }
 
 export function directPlaybackUrl(server: ServerRef, plan: PlaybackPlan): string {

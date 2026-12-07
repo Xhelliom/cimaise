@@ -1,6 +1,7 @@
 import { Panel } from '../../../tv-core/src/router/router';
 import { createPlayer } from '../../../tv-core/src/player';
 import { xhrHttp } from '../api/xhr';
+import { liveSession, withLanFallback } from '../api/lan';
 import { el, identityOf, PlexArg, realTimers, storedSession } from '../ui/context';
 import { CATEGORIES } from './categories';
 import { findSamples } from './discover';
@@ -33,11 +34,13 @@ export function createProbePanel(arg: PlexArg): Panel {
   }
 
   var session = arg.session === undefined ? storedSession(arg.store) : arg.session;
+  if (session) session = liveSession(session);
   var cancel: (() => void) | null = null, dead = false;
   if (!session) status.textContent = 'Pas de session Plex : ouvrir Plex et se connecter d’abord.';
   else {
     var server = session;
-    findSamples(arg.http || xhrHttp, identityOf(arg), server, function (err, samples) {
+    var id = identityOf(arg);
+    findSamples(withLanFallback(arg.http || xhrHttp, id, server), id, server, function (err, samples) {
       if (dead) return;
       if (err || !samples) { status.textContent = 'Recherche impossible : ' + (err ? err.message : 'réponse vide'); return; }
       status.textContent = 'Lecture directe de chaque échantillon (~5 s)…';
