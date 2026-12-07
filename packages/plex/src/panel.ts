@@ -2,7 +2,7 @@ import { Panel } from '../../tv-core/src/router/router';
 import { Key } from '../../tv-core/src/keys';
 import { ServerRef } from './api/types';
 import { checkServer } from './api/lan';
-import { findLocalAddress } from './api/resources';
+import { findFallbacks } from './api/resources';
 import { loadStored, saveStored } from '../../tv-core/src/storage';
 import { createHomePanel } from './ui/home';
 import { createLoginPanel } from './ui/login';
@@ -23,19 +23,20 @@ export function createPlexPanel(arg: PlexArg): Panel {
     mount(createHomePanel(a));
   }
 
-  // Un /identity sur plex.direct à chaque ouverture : bascule sur le LAN s'il ne répond pas (api/lan.ts). S'il répond et
-  // que la session date d'avant le repli, son adresse locale est demandée à plex.tv une fois, puis mémorisée.
+  // Un /identity sur plex.direct à chaque ouverture : bascule sur une adresse de secours s'il ne répond pas (api/lan.ts).
+  // S'il répond et que la session n'a pas encore ses adresses de secours, elles sont demandées à plex.tv une fois.
   function check(a: PlexArg): void {
     var c = resolve(a)!, s = c.session;
     checkServer(c.http, c.id, s, function () {
       var token = loadStored(arg.store).prefs.plexToken;
-      if (s.primary || s.local !== undefined || typeof token !== 'string' || !token) return;
-      findLocalAddress(c.http, c.id, token, s.uri, function (err, local) {
-        if (err || local === undefined) return;
-        s.local = local;
+      if (s.primary || (s.local !== undefined && s.custom !== undefined) || typeof token !== 'string' || !token) return;
+      findFallbacks(c.http, c.id, token, s.uri, function (err, found) {
+        if (err || !found) return;
+        s.local = found.local;
+        s.custom = found.custom;
         try {
           var st = loadStored(arg.store), p = st.prefs.plexSession;
-          if (p && p.uri === (s.primary || s.uri)) { p.local = local; saveStored(st, arg.store); }
+          if (p && p.uri === (s.primary || s.uri)) { p.local = found.local; p.custom = found.custom; saveStored(st, arg.store); }
         } catch (e) { /* stockage refusé : redemandée à la prochaine ouverture */ }
       });
     });

@@ -1,6 +1,6 @@
 import { Callback, Connection, Http, Identity, Server, ServerRef } from './types';
 import { requestJson } from './request';
-import { lanUri } from './lan';
+import { isCustomUri, lanUri } from './lan';
 
 export function getServers(http: Http, id: Identity, accountToken: string, cb: Callback<Server[]>) {
   return requestJson(http, id, 'GET', 'https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1', accountToken, null, function (err, j) {
@@ -31,18 +31,30 @@ export function orderConnections(cs: Connection[]): Connection[] {
   return out;
 }
 
-function localOf(c: Connection): string | undefined { return c.local && !c.relay ? lanUri(c.address, c.port) : undefined; }
+// Adresses de secours d'un serveur : l'IP vient de la connexion local=true (celle choisie en priorité), l'URL https
+// personnalisée de la première connexion https hors *.plex.direct. '' = aucune.
+function fallbacksOf(cs: Connection[], chosen: string): { local: string; custom: string } {
+  var local = '', custom = '';
+  for (var i = 0; i < cs.length; i++) {
+    var c = cs[i];
+    if (c.relay) continue;
+    var lan = c.local ? lanUri(c.address, c.port) : undefined;
+    if (lan && (!local || c.uri === chosen)) local = lan;
+    if (!custom && isCustomUri(c.uri)) custom = c.uri;
+  }
+  return { local: local, custom: custom };
+}
 
-// Session enregistrée avant le repli local : adresse LAN de la connexion déjà choisie ('' si aucune). Appelle plex.tv,
-// donc jamais pendant un repli (panel.ts ne le fait qu'après une réponse de plex.direct).
-export function findLocalAddress(http: Http, id: Identity, accountToken: string, uri: string, cb: Callback<string>) {
+// Session enregistrée avant le repli : adresses de secours du serveur déjà choisi. Appelle plex.tv, donc jamais pendant
+// un repli (panel.ts ne le fait qu'après une réponse de l'URI de la session).
+export function findFallbacks(http: Http, id: Identity, accountToken: string, uri: string, cb: Callback<{ local: string; custom: string }>) {
   getServers(http, id, accountToken, function (err, servers) {
     if (err || !servers) return cb(err || new Error('réponse vide'));
     for (var i = 0; i < servers.length; i++) {
       var cs = servers[i].connections;
-      for (var k = 0; k < cs.length; k++) if (cs[k].uri === uri) return cb(null, localOf(cs[k]) || '');
+      for (var k = 0; k < cs.length; k++) if (cs[k].uri === uri) return cb(null, fallbacksOf(cs, uri));
     }
-    cb(null, '');
+    cb(null, { local: '', custom: '' });
   });
 }
 
@@ -54,8 +66,9 @@ export function chooseConnection(http: Http, id: Identity, server: Server, cb: C
     requestJson(http, id, 'GET', c.uri + '/identity', server.accessToken, null, function (err) {
       if (err) return next();
       var ref: ServerRef = { uri: c.uri, token: server.accessToken };
-      var lan = localOf(c);
-      if (lan) ref.local = lan;
+      var other = fallbacksOf(server.connections, c.uri);
+      if (other.local) ref.local = other.local;
+      if (other.custom) ref.custom = other.custom;
       cb(null, ref);
     });
   }

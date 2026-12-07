@@ -1,7 +1,7 @@
 import { Http, HttpBinary, Identity, Item, ServerRef, Timers } from '../api/types';
 import { xhrHttp } from '../api/xhr';
 import { getClientId } from '../api/identity';
-import { isLanUri, liveSession, withLanFallback } from '../api/lan';
+import { isCustomUri, isLanUri, liveSession, withLanFallback } from '../api/lan';
 import { loadStored } from '../../../tv-core/src/storage';
 import { Panel } from '../../../tv-core/src/router/router';
 import { TileInfo } from '../../../tv-core/src/virtual/list';
@@ -53,6 +53,7 @@ export function storedSession(store?: Storage): ServerRef | null {
   if (!s || typeof s.uri !== 'string' || typeof s.token !== 'string') return null;
   var out: ServerRef = { uri: s.uri, token: s.token };
   if (typeof s.local === 'string') out.local = isLanUri(s.local) ? s.local : '';
+  if (typeof s.custom === 'string') out.custom = isCustomUri(s.custom) ? s.custom : '';
   return out;
 }
 

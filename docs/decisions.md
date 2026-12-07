@@ -1299,6 +1299,12 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Contrôle à l’ouverture.** Un `/identity` sur plex.direct à chaque ouverture du module (délai 4 s) : sans lui, un
   accueil servi par le cache n’émettrait aucune requête et ses images resteraient sur plex.direct. Les `<img>` déjà
   posées sont réadressées à la bascule.
+- **URL https personnalisée** (ajout demandé sur la carte). Si plex.tv publie une connexion https hors `*.plex.direct`
+  (marquée `local=false`), elle est mémorisée (`custom`) et essayée **avant** l’IP : un DNS local la résout sans internet
+  et le jeton reste chiffré. Ordre : plex.direct → https personnalisée → http IP (4 s par essai). L’IP vient désormais de
+  la connexion `local=true` même quand ce n’est pas elle qui a été choisie. `PLEX_CUSTOM_URL` (facultatif,
+  `.local/plex.env`) déclare son origine dans le paquet. Limite : si le XHR passe en https mais qu’AVPlay refuse le
+  certificat sur la Frame (non testé), la lecture ne retombe pas sur le http.
 - **Sessions existantes.** Elles n’ont pas d’adresse et l’app n’a pas de déconnexion : quand plex.direct répond, l’adresse
   est demandée à plex.tv une fois puis mémorisée. Il faut donc **ouvrir Plex une fois avec internet** après la mise à jour.
 - **`config.xml`.** La source ne déclare aucune origine et ne change pas. Dans la copie empaquetée, `local-config.mjs`
@@ -1306,8 +1312,8 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
   Frame, plex.direct passe sans être déclaré.
 - **Limites.** Le jeton passe en clair sur le LAN pendant le repli. L’identité du serveur n’est pas revérifiée : si son IP
   change et revient à un autre appareil, celui-ci recevrait le jeton ; l’adresse mémorisée n’est pas rafraîchie
-  (IP fixe supposée). Pas de repli si la connexion choisie à la connexion n’était pas locale. Une lecture déjà en cours au
+  (IP fixe supposée). Une URL personnalisée ajoutée après la mémorisation n’est pas relue. Une lecture déjà en cours au
   moment de la coupure n’est pas relancée par ce mécanisme.
 - **Serveur.** « Connexions sécurisées » doit être sur « Préférées » ; le message d’erreur le dit quand le repli échoue.
 - **Coût.** `app.js` 49 789 → 49 909 o (+120 o : lignes de diagnostic partagées entre bundles). `plex.js`
-  119 138 → 121 988 o (+2,8 Ko, chargé à la demande). `app.css` inchangé ; aucune dépendance, aucune minuterie.
+  119 138 → 122 725 o (+3,5 Ko, chargé à la demande). `app.css` inchangé ; aucune dépendance, aucune minuterie.

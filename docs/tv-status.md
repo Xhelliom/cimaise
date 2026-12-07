@@ -368,4 +368,6 @@ La Frame accepte la nouvelle chaîne aujourd'hui. Risque à garder en tête : si
 Ajoutés récemment, une affiche (transcodeur photo) et les 64 premiers Ko d'un film passent en `http://<ip>:32400`. Ce PC est
 servi **sans authentification** (sans jeton ou jeton faux : 200), donc l'acceptation du jeton en http n'est pas prouvée.
 
-**Non testé sur la Frame** : DNS coupé, affiches et lecture AVPlay en http.
+L'URL https personnalisée publiée par plex.tv répond aussi (bibliothèques lues par elle, plex.direct simulé injoignable).
+
+**Non testé sur la Frame** : DNS coupé, URL personnalisée (certificat vu par XHR et par AVPlay), affiches et lecture AVPlay en http.

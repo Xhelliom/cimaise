@@ -57,7 +57,7 @@ test('erreur réseau : /identity en local, puis requête rejouée ; session basc
   assert.deepEqual(http.calls, [DIRECT + '/library/sections', LAN + '/identity', LAN + '/library/sections']);
   assert.equal(s.uri, LAN);
   assert.equal(s.primary, DIRECT);
-  assert.ok(px.diag.report().includes('plex: hors ligne (réseau local)'));
+  assert.ok(px.diag.report().includes('plex: hors ligne (réseau local) · http'));
 });
 
 test('une fois basculée : plus aucun essai sur plex.direct, même pour une URL construite avant', async () => {
@@ -119,6 +119,46 @@ test('assertPlexDirect : seule l’adresse locale mémorisée est admise en http
   }
 });
 
+const CUSTOM = 'https://plex.example.lan:443';
+// Comme net(), avec une URL personnalisée : `custom` = 'down' ou un corps 200 ; le reste de plex.direct est coupé.
+function net3(custom, lan = SECTIONS) {
+  const base = net({ lan });
+  const http = (req, cb) => {
+    if (!req.url.startsWith(CUSTOM)) return base(req, cb);
+    base.calls.push(req.url);
+    setImmediate(() => (custom === 'down' ? cb(new Error('réseau')) : cb(null, { status: 200, body: custom })));
+    return { abort() {} };
+  };
+  http.calls = base.calls;
+  return http;
+}
+
+test('URL https personnalisée essayée avant l’IP : plex.direct → https → http', async () => {
+  const s = { ...session(), custom: CUSTOM }, http = net3(SECTIONS);
+  assert.equal((await get(http, s))[0], null);
+  assert.deepEqual(http.calls, [DIRECT + '/library/sections', CUSTOM + '/identity', CUSTOM + '/library/sections']);
+  assert.equal(s.uri, CUSTOM);
+  assert.equal(px.directPlaybackUrl(s, { mode: 'direct', part: { key: '/library/parts/1/f.mkv' } }), CUSTOM + '/library/parts/1/f.mkv?X-Plex-Token=TOK');
+
+  const t = { ...session(), custom: CUSTOM }, h2 = net3('down');
+  assert.equal((await get(h2, t))[0], null);
+  assert.deepEqual(h2.calls, [DIRECT + '/library/sections', CUSTOM + '/identity', LAN + '/identity', LAN + '/library/sections']);
+  assert.equal(t.uri, LAN);
+});
+
+test('connexion : URL personnalisée marquée local=false retenue, IP prise sur la connexion locale même non choisie', async () => {
+  const connections = [
+    { uri: DIRECT, local: true, relay: false, address: '192.168.1.20', port: 32400 },
+    { uri: CUSTOM, local: false, relay: false, address: 'plex.example.lan', port: 443 },
+  ];
+  const choose = async (http) => (await call((cb) => px.chooseConnection(http, ID, { name: 's', accessToken: 'TOK', owned: true, connections }, cb)))[1];
+  assert.deepEqual(await choose(net({ direct: '{}' })), { ...session(), custom: CUSTOM });
+  const viaCustom = await choose(net3('{}', 'down'));
+  assert.deepEqual(viaCustom, { uri: CUSTOM, token: 'TOK', local: LAN, custom: CUSTOM });
+  assert.doesNotThrow(() => px.assertPlexDirect(viaCustom));
+  assert.throws(() => px.assertPlexDirect({ uri: 'https://autre.example.lan', token: 'T', custom: CUSTOM }), /plex\.direct/);
+});
+
 test('connexion : l’adresse de la connexion locale choisie est mémorisée, si elle est privée', async () => {
   const choose = async (c) => (await call((cb) => px.chooseConnection(net({ direct: '{}' }), ID,
     { name: 's', accessToken: 'TOK', owned: true, connections: [{ uri: DIRECT, local: true, relay: false, ...c }] }, cb)))[1];
@@ -173,7 +213,7 @@ test('session d’avant le repli : adresse locale demandée à plex.tv quand ple
   const http = net({ direct: '{"MediaContainer":{}}', resources });
   const o = open({ plexToken: 'ACCOUNT', plexSession: { uri: DIRECT, token: 'TOK' } }, http);
   await flush();
-  assert.deepEqual(o.prefs().plexSession, session());
+  assert.deepEqual(o.prefs().plexSession, { ...session(), custom: '' });
   o.p.destroy();
 });
 
@@ -190,12 +230,13 @@ test('paquet : l’origine http locale de plex.env est déclarée dans la copie,
   mkdirSync(app);
   writeFileSync(join(app, 'index.html'), '<script src="app.js"></script>');
   writeFileSync(join(app, 'config.xml'), '<widget>\n</widget>');
-  writeFileSync(env, 'PLEX_SERVER_URL=https://192.168.1.20:32400\nPLEX_TOKEN=SECRET\n');
+  writeFileSync(env, 'PLEX_SERVER_URL=https://192.168.1.20:32400\nPLEX_TOKEN=SECRET\nPLEX_CUSTOM_URL=https://plex.example.lan\n');
   const stage = join(d, 'stage'), none = join(d, 'absent');
   const r = spawnSync('node', ['scripts/build/local-config.mjs', app, stage, none, none, none, none, none, env], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const xml = readFileSync(join(stage, 'config.xml'), 'utf8');
   assert.ok(xml.includes('<access origin="http://192.168.1.20:32400" subdomains="false"/>'), xml);
+  assert.ok(xml.includes('<access origin="https://plex.example.lan" subdomains="false"/>'), xml);
   assert.ok(!xml.includes('"*"') && !xml.includes('SECRET') && !existsSync(join(stage, 'local-config.js')));
   assert.ok(!readFileSync('apps/tv/config.xml', 'utf8').includes('origin="*"'));
 });

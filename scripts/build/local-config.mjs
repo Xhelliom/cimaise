@@ -8,7 +8,7 @@
 // Avec relais.env (RELAIS_URL, adresse du relais LAN server/relais), relaisUrl est pré-rempli dans cimaise.v1 s'il est vide (ligne
 // « Depuis le téléphone » des Réglages) et l'origine du relais est déclarée dans le config.xml de la copie.
 // Avec plex.env dont PLEX_SERVER_URL est une IP privée, l'origine http://<ip>:<port> (repli sans internet) est déclarée dans le
-// config.xml de la copie ; rien d'autre de ce fichier n'est repris.
+// config.xml de la copie, ainsi que celle de PLEX_CUSTOM_URL (facultative, URL https personnalisée) ; rien d'autre n'est repris.
 // Usage : node scripts/build/local-config.mjs <dossier-app> <dossier-copie> [ha.env] [overseerr.env] [unsplash.env] [artframes.env] [relais.env] [plex.env]
 // Sans fichier lisible et complet, la copie est identique à la source. Rien n'est jamais affiché.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,15 +40,16 @@ if (rl) {
 }
 
 const px = readEnv(pxEnvFile, ['PLEX_SERVER_URL']);
-let pxOrigin = null;
+let pxOrigin = null, pxCustom = null;
 if (px) {
   try {
     const u = new URL(px.PLEX_SERVER_URL);
     if (/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(u.hostname) && /^[\d.]+$/.test(u.hostname)) pxOrigin = `http://${u.hostname}:${u.port || 32400}`;
-  } catch { console.error('local-config : PLEX_SERVER_URL illisible'); process.exit(1); }
+    if (px.PLEX_CUSTOM_URL) { const c = new URL(px.PLEX_CUSTOM_URL); if (c.protocol === 'https:') pxCustom = c.origin; }
+  } catch { console.error('local-config : PLEX_SERVER_URL ou PLEX_CUSTOM_URL illisible'); process.exit(1); }
 }
 
-if (!env && !ov && !us && !af && !rl && !pxOrigin) { console.log('local-config : ni ha.env, ni overseerr.env, ni unsplash.env, ni artframes.env, ni relais.env complet, paquet sans pré-remplissage'); process.exit(0); }
+if (!env && !ov && !us && !af && !rl && !pxOrigin && !pxCustom) { console.log('local-config : ni ha.env, ni overseerr.env, ni unsplash.env, ni artframes.env, ni relais.env complet, paquet sans pré-remplissage'); process.exit(0); }
 
 let code = '';
 // Pré-remplit seulement les valeurs vides : la saisie manuelle des Réglages reste prioritaire.
@@ -79,6 +80,7 @@ if (af) {
 }
 if (rlOrigin) origins.push(rlOrigin);
 if (pxOrigin) origins.push(pxOrigin);
+if (pxCustom) origins.push(pxCustom);
 if (us) origins.push('https://api.unsplash.com', 'https://images.unsplash.com', 'http://images.unsplash.com');
 const cfg = join(dst, 'config.xml');
 if (origins.length && existsSync(cfg)) {
@@ -86,4 +88,4 @@ if (origins.length && existsSync(cfg)) {
   if (!xml.includes('</widget>')) { console.error('local-config : </widget> introuvable dans config.xml'); process.exit(1); }
   writeFileSync(cfg, xml.replace('</widget>', origins.map((o) => `  <access origin="${o}" subdomains="false"/>\n`).join('') + '</widget>'));
 }
-console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? ' Art Frames configuré (origine déclarée)' : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + (pxOrigin ? ' Plex en réseau local (origine déclarée)' : '') + ' dans la copie empaquetée');
+console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? ' Art Frames configuré (origine déclarée)' : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + (pxOrigin || pxCustom ? ' Plex en réseau local (origine déclarée)' : '') + ' dans la copie empaquetée');

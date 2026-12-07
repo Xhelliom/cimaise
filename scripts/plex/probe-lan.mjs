@@ -1,5 +1,6 @@
 // Repli sans internet contre le vrai serveur (lecture seule) : plex.direct est simulé injoignable (transport qui échoue au
-// niveau réseau), tout le reste doit passer par http://<ip locale>:<port>. La sortie ne contient ni jeton ni IP.
+// niveau réseau), tout le reste doit passer par l'URL https personnalisée s'il y en a une, puis (elle aussi coupée) par
+// http://<ip locale>:<port>. La sortie ne contient ni jeton ni IP.
 import { spawnSync } from 'node:child_process';
 import { call, loadClient, loadEnv, makeRedact, nodeHttp } from './lib.mjs';
 
@@ -19,12 +20,17 @@ check('adresse locale mémorisée avec la session', !!ref.local, ref.local);
 if (!ref.local) process.exit(1);
 
 const urls = [];
-const offline = (req, cb) => {
+const cut = (extra) => (req, cb) => {
   urls.push(req.url);
-  if (/\.plex\.direct|plex\.tv/.test(req.url)) { setImmediate(() => cb(new Error('réseau'))); return { abort() {} }; }
+  if (/\.plex\.direct|plex\.tv/.test(req.url) || (extra && req.url.startsWith(extra))) { setImmediate(() => cb(new Error('réseau'))); return { abort() {} }; }
   return nodeHttp(req, cb);
 };
-const http = api.withLanFallback(offline, ID, ref);
+if (ref.custom) {
+  const c = { ...ref };
+  const [e, l] = await call((cb) => api.getSections(api.withLanFallback(cut(), ID, c), ID, c, cb));
+  check('URL https personnalisée essayée en premier', !e && c.uri === c.custom, e ? e.message : l.length + ' bibliothèque(s)');
+} else console.log('  --   aucune URL https personnalisée publiée par plex.tv');
+const http = api.withLanFallback(cut(ref.custom), ID, ref);
 const [e3, sections] = await call((cb) => api.getSections(http, ID, ref, cb));
 check('bibliothèques après bascule', !e3 && sections.length > 0, e3 ? e3.message : sections.length + ' bibliothèque(s)');
 check('session basculée sur http local', ref.uri === ref.local, ref.uri);

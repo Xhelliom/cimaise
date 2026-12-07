@@ -1,6 +1,7 @@
 // Repli sur le réseau local : sans internet, le DNS public de *.plex.direct ne répond plus alors que le serveur est là.
-// L'adresse locale vient de la connexion `local` choisie à la connexion (plex.tv), jamais d'ailleurs ; ce chemin n'appelle
-// que le serveur, jamais plex.tv. La bascule vaut jusqu'à la fermeture de l'app : le stockage garde l'URI plex.direct.
+// Deux adresses de secours, toutes deux données par plex.tv à la connexion, essayées dans l'ordre : l'URL https
+// personnalisée du serveur (résolue par un DNS local), puis http://<ip LAN>:<port>. Ce chemin n'appelle que le serveur,
+// jamais plex.tv. La bascule vaut jusqu'à la fermeture de l'app : le stockage garde l'URI plex.direct.
 import { Http, HttpRequest, Identity, ServerRef, Abortable } from './types';
 import { plexHeaders } from './identity';
 import { requestJson } from './request';
@@ -14,9 +15,14 @@ export function lanUri(address: any, port: any): string | undefined {
   return LAN.test(u) ? u : undefined;
 }
 
+// URL de connexion personnalisée : https hors *.plex.direct. plex.tv la marque local=false, ne pas filtrer là-dessus.
+export function isCustomUri(u: any): boolean {
+  return typeof u === 'string' && /^https:\/\/[^\/@?#]+$/.test(u) && !/\.plex\.direct(:\d+)?$/.test(u);
+}
+
 export var OFFLINE_NOTE = 'hors ligne (réseau local)';
 export var LAN_HINT = 'repli local sans réponse : si le serveur est allumé, régler Plex › Réseau › Connexions sécurisées sur « Préférées »';
-// Délai du contrôle à l'ouverture du module : plus court que les 10 s des requêtes, un DNS muet ne doit pas les faire attendre.
+// Délai du contrôle à l'ouverture du module et des essais de secours : plus court que les 10 s des requêtes, un DNS muet ne doit pas les faire attendre.
 var CHECK_MS = 4000;
 
 // Un seul objet de session pour tous les écrans : la bascule s'applique alors à l'API, aux images et à la lecture.
@@ -24,6 +30,7 @@ var live: ServerRef | null = null;
 export function liveSession(s: ServerRef): ServerRef {
   if (live && live !== s && (live.primary || live.uri) === s.uri && live.token === s.token) {
     if (s.local && !live.local) live.local = s.local;
+    if (s.custom && !live.custom) live.custom = s.custom;
     return live;
   }
   live = s;
@@ -43,32 +50,46 @@ function repoint(doc: Document | undefined, from: string, to: string): void {
   }
 }
 
+function fallbacks(s: ServerRef): string[] {
+  var out: string[] = [];
+  if (s.custom && s.custom !== s.uri) out.push(s.custom);
+  if (s.local) out.push(s.local);
+  return out;
+}
+
 var pending: { s: ServerRef; cbs: Array<(ok: boolean) => void> } | null = null;
 function probe(http: Http, id: Identity, s: ServerRef, doc: Document | undefined, cb: (ok: boolean) => void): void {
-  if (s.uri === s.local) return cb(true);
+  if (s.primary) return cb(true);
   if (pending && pending.s === s) { pending.cbs.push(cb); return; }
-  var p = pending = { s: s, cbs: [cb] };
-  requestJson(http, id, 'GET', s.local + '/identity', s.token, null, function (err) {
+  var p = pending = { s: s, cbs: [cb] }, list = fallbacks(s), i = 0;
+  function done(ok: boolean): void {
     if (pending === p) pending = null;
-    if (!err && s.uri !== s.local) {
+    for (var k = 0; k < p.cbs.length; k++) p.cbs[k](ok);
+  }
+  function next(): void {
+    if (i >= list.length) return done(false);
+    var uri = list[i++];
+    requestJson(http, id, 'GET', uri + '/identity', s.token, null, function (err) {
+      if (err) return next();
       s.primary = s.uri;
-      s.uri = s.local!;
-      diagNote('plex', OFFLINE_NOTE);
-      repoint(doc, s.primary, s.uri);
-    }
-    for (var i = 0; i < p.cbs.length; i++) p.cbs[i](!err);
-  });
+      s.uri = uri;
+      diagNote('plex', OFFLINE_NOTE + (uri === s.local ? ' · http' : ' · https personnalisée'));
+      repoint(doc, s.primary, uri);
+      done(true);
+    }, CHECK_MS);
+  }
+  next();
 }
 
 // Transport du module : une requête vers l'URI plex.direct qui échoue au niveau réseau (jamais un statut HTTP : 401, 404…)
-// est rejouée sur l'adresse locale si celle-ci répond à /identity.
+// est rejouée sur la première adresse de secours qui répond à /identity.
 export function withLanFallback(http: Http, id: Identity, s: ServerRef, doc?: Document): Http {
   return function (req, cb) {
     var primary = s.primary || s.uri;
-    if (!s.local || req.url.indexOf(primary + '/') !== 0) return http(req, cb);
+    if ((!s.primary && !fallbacks(s).length) || req.url.indexOf(primary + '/') !== 0) return http(req, cb);
     var path = req.url.slice(primary.length);
-    function lan(): HttpRequest { return { method: req.method, url: s.local + path, headers: req.headers, timeoutMs: req.timeoutMs }; }
-    if (s.uri === s.local) return http(lan(), cb);
+    function other(): HttpRequest { return { method: req.method, url: s.uri + path, headers: req.headers, timeoutMs: req.timeoutMs }; }
+    if (s.primary) return http(other(), cb);
     var dead = false, cur: Abortable;
     cur = http(req, function (err, res) {
       if (dead) return;
@@ -76,7 +97,7 @@ export function withLanFallback(http: Http, id: Identity, s: ServerRef, doc?: Do
       probe(http, id, s, doc, function (ok) {
         if (dead) return;
         if (!ok) return cb(new Error((err ? err.message : 'réseau') + ' ; ' + LAN_HINT));
-        cur = http(lan(), cb);
+        cur = http(other(), cb);
       });
     });
     return { abort: function () { dead = true; cur.abort(); } };

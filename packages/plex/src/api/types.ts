@@ -20,9 +20,10 @@ export interface Timers {
   clearTimeout(id: any): void;
 }
 
-// local : http://<ip LAN>:<port> de la connexion choisie ('' = cherchée, aucune ; absent = session d'avant le repli).
-// primary : URI plex.direct, posée seulement quand `uri` a basculé sur `local` (api/lan.ts) ; jamais stockée.
-export interface ServerRef { uri: string; token: string; local?: string; primary?: string; }
+// Adresses de secours sans internet ('' = cherchée, aucune ; absent = jamais cherchée) : local = http://<ip LAN>:<port>,
+// custom = URL https personnalisée du serveur. primary : URI d'origine, posée seulement quand `uri` a basculé sur l'une
+// des deux (api/lan.ts) ; jamais stockée.
+export interface ServerRef { uri: string; token: string; local?: string; custom?: string; primary?: string; }
 
 export interface Connection { uri: string; local: boolean; relay: boolean; address?: string; port?: number; }
 // owned : serveur du compte (false = partagé par un autre compte) ; plex.tv en liste plusieurs.
