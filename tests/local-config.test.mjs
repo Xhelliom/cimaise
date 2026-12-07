@@ -119,18 +119,22 @@ test('artframes.env : adresse et jeton en mémoire (window), origine déclarée 
   vm.runInNewContext(code, { window: w, localStorage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } });
   assert.deepEqual(JSON.parse(JSON.stringify(w.__cimaiseArtFrames)), { url: 'http://192.0.2.10:8765/', token: TOK });
   assert.equal(m.size, 0, 'Art Frames ne doit pas toucher localStorage');
-  assert.match(readFileSync(join(stage, 'config.xml'), 'utf8'), /<access origin="http:\/\/192\.0\.2\.10:8765" subdomains="false"\/>\n<\/widget>/);
+  assert.match(readFileSync(join(stage, 'config.xml'), 'utf8'), /<access origin="http:\/\/192\.0\.2\.10:8765" subdomains="false"\/>\n  <access origin="https:\/\/192\.0\.2\.10:8765" subdomains="false"\/>\n<\/widget>/);
   assert.ok(!readFileSync(join(app, 'config.xml'), 'utf8').includes('access'), 'source modifiée');
   assert.ok(!existsSync(join(app, 'local-config.js')), 'source modifiée');
   assert.ok(!readFileSync('apps/tv/config.xml', 'utf8').includes('8765'), 'origine Art Frames commitée');
 });
 
-test('artframes.env incomplet : rien pour Art Frames ; adresse illisible : échec sans afficher le jeton', () => {
+test('artframes.env sans jeton : origine déclarée, aucun jeton en mémoire ; adresse illisible : échec sans afficher le jeton', () => {
   const d = sandboxDir(), app = mkApp(d);
+  writeFileSync(join(app, 'config.xml'), '<widget>\n  <name>x</name>\n</widget>\n');
   const env = join(d, 'artframes.env'); writeFileSync(env, 'ARTFRAMES_URL=http://x:8765\n');
   const r = run(app, join(d, 's1'), join(d, 'absent.env'), join(d, 'absent.env'), join(d, 'absent.env'), env);
-  assert.equal(r.status, 0);
-  assert.ok(!existsSync(join(d, 's1', 'local-config.js')));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /jeton à saisir/);
+  const lc = join(d, 's1', 'local-config.js');
+  assert.ok(!existsSync(lc) || !readFileSync(lc, 'utf8').includes('__cimaiseArtFrames'));
+  assert.match(readFileSync(join(d, 's1', 'config.xml'), 'utf8'), /<access origin="http:\/\/x:8765" subdomains="false"\/>/);
   const TOK = 'FAKE-ARTFRAMES-TOKEN-zz';
   writeFileSync(env, `ARTFRAMES_URL=pas une url\nARTFRAMES_TOKEN=${TOK}\n`);
   const r2 = run(app, join(d, 's2'), join(d, 'absent.env'), join(d, 'absent.env'), join(d, 'absent.env'), env);
