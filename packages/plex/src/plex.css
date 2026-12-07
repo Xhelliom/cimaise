@@ -152,7 +152,8 @@
 .plex-pl-big.on{opacity:1}
 .plex-pl-big .plex-ic-pause{width:76px;height:96px;border-width:0 26px}
 .plex-pl-state{position:absolute;left:120px;top:984px;width:700px;font-size:30px;color:#e5a00d}
-.plex-pl-mode{position:absolute;left:120px;top:1048px;width:760px;font-size:22px;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Ligne « Lecture directe : … » retirée de l’écran à la demande de Stéphane (07/12) : le texte reste dans le DOM pour les tests et le diagnostic. */
+.plex-pl-mode{display:none}
 .plex-pl-skip{position:absolute;left:1380px;top:700px;width:420px;height:96px;border-radius:48px;line-height:96px;text-align:center;font-size:36px;font-weight:500;background:rgba(255,255,255,.9);color:#111;opacity:0;pointer-events:none;transition:opacity .2s}
 .plex-pl-skip.on{opacity:1}
 .plex-pl-card{position:absolute;left:1080px;top:680px;width:720px;padding:28px 36px;box-sizing:border-box;border-radius:28px;background:rgba(0,0,0,.75);opacity:0;pointer-events:none;transition:opacity .2s}
