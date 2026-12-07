@@ -7,13 +7,15 @@
 // et l'origine Art Frames est déclarée dans le config.xml de la copie (Art Frames n'envoie aucun en-tête CORS).
 // Avec relais.env (RELAIS_URL, adresse du relais LAN server/relais), relaisUrl est pré-rempli dans cimaise.v1 s'il est vide (ligne
 // « Depuis le téléphone » des Réglages) et l'origine du relais est déclarée dans le config.xml de la copie.
-// Usage : node scripts/build/local-config.mjs <dossier-app> <dossier-copie> [ha.env] [overseerr.env] [unsplash.env] [artframes.env] [relais.env]
+// Avec plex.env dont PLEX_SERVER_URL est une IP privée, l'origine http://<ip>:<port> (repli sans internet) est déclarée dans le
+// config.xml de la copie, ainsi que celle de PLEX_CUSTOM_URL (facultative, URL https personnalisée) ; rien d'autre n'est repris.
+// Usage : node scripts/build/local-config.mjs <dossier-app> <dossier-copie> [ha.env] [overseerr.env] [unsplash.env] [artframes.env] [relais.env] [plex.env]
 // Sans fichier lisible et complet, la copie est identique à la source. Rien n'est jamais affiché.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [src, dst, envFile = '.local/ha.env', ovEnvFile, usEnvFile, afEnvFile, rlEnvFile] = process.argv.slice(2);
-if (!src || !dst) { console.error('usage : local-config.mjs <dossier-app> <dossier-copie> [ha.env] [overseerr.env] [unsplash.env] [artframes.env] [relais.env]'); process.exit(2); }
+const [src, dst, envFile = '.local/ha.env', ovEnvFile, usEnvFile, afEnvFile, rlEnvFile, pxEnvFile] = process.argv.slice(2);
+if (!src || !dst) { console.error('usage : local-config.mjs <dossier-app> <dossier-copie> [ha.env] [overseerr.env] [unsplash.env] [artframes.env] [relais.env] [plex.env]'); process.exit(2); }
 
 rmSync(dst, { recursive: true, force: true });
 cpSync(src, dst, { recursive: true });
@@ -37,7 +39,17 @@ if (rl) {
   catch { console.error('local-config : RELAIS_URL illisible'); process.exit(1); }
 }
 
-if (!env && !ov && !us && !af && !rl) { console.log('local-config : ni ha.env, ni overseerr.env, ni unsplash.env, ni artframes.env, ni relais.env complet, paquet sans pré-remplissage'); process.exit(0); }
+const px = readEnv(pxEnvFile, ['PLEX_SERVER_URL']);
+let pxOrigin = null, pxCustom = null;
+if (px) {
+  try {
+    const u = new URL(px.PLEX_SERVER_URL);
+    if (/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(u.hostname) && /^[\d.]+$/.test(u.hostname)) pxOrigin = `http://${u.hostname}:${u.port || 32400}`;
+    if (px.PLEX_CUSTOM_URL) { const c = new URL(px.PLEX_CUSTOM_URL); if (c.protocol === 'https:') pxCustom = c.origin; }
+  } catch { console.error('local-config : PLEX_SERVER_URL ou PLEX_CUSTOM_URL illisible'); process.exit(1); }
+}
+
+if (!env && !ov && !us && !af && !rl && !pxOrigin && !pxCustom) { console.log('local-config : ni ha.env, ni overseerr.env, ni unsplash.env, ni artframes.env, ni relais.env complet, paquet sans pré-remplissage'); process.exit(0); }
 
 let code = '';
 // Pré-remplit seulement les valeurs vides : la saisie manuelle des Réglages reste prioritaire.
@@ -50,11 +62,13 @@ if (us) code += `window.__cimaiseUnsplash={key:${JSON.stringify(us.UNSPLASH_ACCE
 if (af) code += `window.__cimaiseArtFrames={url:${JSON.stringify(af.ARTFRAMES_URL)},token:${JSON.stringify(af.ARTFRAMES_TOKEN)}};\n`;
 // Relais : adresse non secrète, dans cimaise.v1 comme une saisie (vide seulement : un réglage existant reste prioritaire).
 if (rl) code += `try{var k='cimaise.v1',d=JSON.parse(localStorage.getItem(k)||'null')||{version:2,prefs:{}};d.prefs=d.prefs||{};if(!d.prefs.relaisUrl)d.prefs.relaisUrl=${JSON.stringify(rl.RELAIS_URL)};localStorage.setItem(k,JSON.stringify(d));}catch(e){}\n`;
+if (code) {
 writeFileSync(join(dst, 'local-config.js'), code);
 const idx = join(dst, 'index.html');
 const html = readFileSync(idx, 'utf8');
 if (!/<script src="app\.js"><\/script>/.test(html)) { console.error('local-config : <script src="app.js"> introuvable dans index.html'); process.exit(1); }
 writeFileSync(idx, html.replace('<script src="app.js"></script>', '<script src="local-config.js"></script>\n<script src="app.js"></script>'));
+}
 
 const origins = [];
 if (ov) {
@@ -65,6 +79,8 @@ if (af) {
   try { origins.push(new URL(af.ARTFRAMES_URL).origin); } catch { console.error('local-config : ARTFRAMES_URL illisible'); process.exit(1); }
 }
 if (rlOrigin) origins.push(rlOrigin);
+if (pxOrigin) origins.push(pxOrigin);
+if (pxCustom) origins.push(pxCustom);
 if (us) origins.push('https://api.unsplash.com', 'https://images.unsplash.com', 'http://images.unsplash.com');
 const cfg = join(dst, 'config.xml');
 if (origins.length && existsSync(cfg)) {
@@ -72,4 +88,4 @@ if (origins.length && existsSync(cfg)) {
   if (!xml.includes('</widget>')) { console.error('local-config : </widget> introuvable dans config.xml'); process.exit(1); }
   writeFileSync(cfg, xml.replace('</widget>', origins.map((o) => `  <access origin="${o}" subdomains="false"/>\n`).join('') + '</widget>'));
 }
-console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? ' Art Frames configuré (origine déclarée)' : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + ' dans la copie empaquetée');
+console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? ' Art Frames configuré (origine déclarée)' : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + (pxOrigin || pxCustom ? ' Plex en réseau local (origine déclarée)' : '') + ' dans la copie empaquetée');

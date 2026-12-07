@@ -1,6 +1,7 @@
 import { Http, HttpBinary, Identity, Item, ServerRef, Timers } from '../api/types';
 import { xhrHttp } from '../api/xhr';
 import { getClientId } from '../api/identity';
+import { isCustomUri, isLanUri, liveSession, withLanFallback } from '../api/lan';
 import { loadStored } from '../../../tv-core/src/storage';
 import { Panel } from '../../../tv-core/src/router/router';
 import { TileInfo } from '../../../tv-core/src/virtual/list';
@@ -49,7 +50,11 @@ export interface Ctx {
 
 export function storedSession(store?: Storage): ServerRef | null {
   var s = loadStored(store).prefs.plexSession;
-  return s && typeof s.uri === 'string' && typeof s.token === 'string' ? { uri: s.uri, token: s.token } : null;
+  if (!s || typeof s.uri !== 'string' || typeof s.token !== 'string') return null;
+  var out: ServerRef = { uri: s.uri, token: s.token };
+  if (typeof s.local === 'string') out.local = isLanUri(s.local) ? s.local : '';
+  if (typeof s.custom === 'string') out.custom = isCustomUri(s.custom) ? s.custom : '';
+  return out;
 }
 
 export function identityOf(arg: PlexArg): Identity {
@@ -67,10 +72,12 @@ export function realTimers(): Timers {
 export function resolve(arg: PlexArg): Ctx | null {
   var session = arg.session === undefined ? storedSession(arg.store) : arg.session;
   if (!session) return null;
+  session = liveSession(session);
   var doc = arg.doc || document;
   var id = identityOf(arg);
-  var cache = createCache({ store: arg.store, ns: session.uri, now: arg.now });
-  var http = arg.http || xhrHttp;
+  // Espace de noms = URI plex.direct, même après bascule : le cache reste lisible hors ligne.
+  var cache = createCache({ store: arg.store, ns: session.primary || session.uri, now: arg.now });
+  var http = withLanFallback(arg.http || xhrHttp, id, session, doc);
   var data = createData(http, id, session, cache);
   return { doc: doc, data: data, session: session, nav: arg.nav, play: arg.onPlay || function () { /* message de la fiche */ }, http: http, id: id, cache: cache };
 }

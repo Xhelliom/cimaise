@@ -1286,3 +1286,34 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
   première ouverture des Réglages seulement. Aucune requête tant que la ligne n'est pas choisie.
 - **Non fait** : capture de l'aperçu (pas de Chromium headless ici, Chrome ne joint pas le serveur local) ; essai sur la
   Frame (rendu du SVG en `<img>` sous Tizen 5 à vérifier).
+
+## 2026-12-07 — Plex sans internet : repli sur l’adresse IP locale
+
+- **Pourquoi.** Le serveur n’était joint que par son URI `*.plex.direct` ; sans internet, ce nom ne se résout plus alors
+  que le serveur est sur le LAN.
+- **Choix.** La session mémorise `local` = `http://<address>:<port>` de la connexion `local` choisie (plages privées IPv4
+  seulement). Une requête vers plex.direct qui échoue **au niveau réseau** (jamais un statut HTTP) est rejouée là si
+  `/identity` y répond (`api/lan.ts`). La bascule modifie l’objet de session partagé : API, images, lecture et transcodage
+  suivent. Elle dure jusqu’à la fermeture de l’app ; le stockage et le cache restent rangés sous l’URI plex.direct.
+  Aucun appel à plex.tv dans ce chemin.
+- **Contrôle à l’ouverture.** Un `/identity` sur plex.direct à chaque ouverture du module (délai 4 s) : sans lui, un
+  accueil servi par le cache n’émettrait aucune requête et ses images resteraient sur plex.direct. Les `<img>` déjà
+  posées sont réadressées à la bascule.
+- **URL https personnalisée** (ajout demandé sur la carte). Si plex.tv publie une connexion https hors `*.plex.direct`
+  (marquée `local=false`), elle est mémorisée (`custom`) et essayée **avant** l’IP : un DNS local la résout sans internet
+  et le jeton reste chiffré. Ordre : plex.direct → https personnalisée → http IP (4 s par essai). L’IP vient désormais de
+  la connexion `local=true` même quand ce n’est pas elle qui a été choisie. `PLEX_CUSTOM_URL` (facultatif,
+  `.local/plex.env`) déclare son origine dans le paquet. Limite : si le XHR passe en https mais qu’AVPlay refuse le
+  certificat sur la Frame (non testé), la lecture ne retombe pas sur le http.
+- **Sessions existantes.** Elles n’ont pas d’adresse et l’app n’a pas de déconnexion : quand plex.direct répond, l’adresse
+  est demandée à plex.tv une fois puis mémorisée. Il faut donc **ouvrir Plex une fois avec internet** après la mise à jour.
+- **`config.xml`.** La source ne déclare aucune origine et ne change pas. Dans la copie empaquetée, `local-config.mjs`
+  déclare `http://<ip>:<port>` d’après `PLEX_SERVER_URL` de `.local/plex.env` (jamais `*`). Non prouvé nécessaire : sur la
+  Frame, plex.direct passe sans être déclaré.
+- **Limites.** Le jeton passe en clair sur le LAN pendant le repli. L’identité du serveur n’est pas revérifiée : si son IP
+  change et revient à un autre appareil, celui-ci recevrait le jeton ; l’adresse mémorisée n’est pas rafraîchie
+  (IP fixe supposée). Une URL personnalisée ajoutée après la mémorisation n’est pas relue. Une lecture déjà en cours au
+  moment de la coupure n’est pas relancée par ce mécanisme.
+- **Serveur.** « Connexions sécurisées » doit être sur « Préférées » ; le message d’erreur le dit quand le repli échoue.
+- **Coût.** `app.js` 49 789 → 49 909 o (+120 o : lignes de diagnostic partagées entre bundles). `plex.js`
+  119 138 → 122 725 o (+3,5 Ko, chargé à la demande). `app.css` inchangé ; aucune dépendance, aucune minuterie.
