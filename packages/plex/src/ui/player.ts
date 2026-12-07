@@ -18,6 +18,8 @@ var AUTO_MAX = 3;  // épisodes enchaînés d'affilée sans touche, avant « Vou
 var END_SLACK = 2000; // un marqueur de générique qui finit à moins de 2 s de la fin du fichier vaut « fin de l'épisode »
 var TAIL_MS = 10000;  // sans marqueur de générique : la carte de l'épisode suivant s'affiche 10 s avant la fin, sans rien lancer avant la fin du fichier
 
+var NEXT_LABEL = 'Épisode suivant';
+
 // État partagé d'un enchaînement d'épisodes (passé de lecteur en lecteur) : épisodes lancés par le compte à rebours depuis la dernière touche.
 export interface Chain { auto: number; }
 
@@ -212,14 +214,25 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
   // Boutons de la barre : « Épisode suivant » s'ajoute pour un épisode qui en a un.
   function ctlList(): Array<{ label(): string; run(): void }> {
     var l = ctlDefs.slice();
-    if (nextItem) l.push({ label: function () { return 'Épisode suivant'; }, run: function () { goNext(false); } });
+    if (nextItem) l.push({ label: function () { return NEXT_LABEL; }, run: function () { goNext(false); } });
     return l;
+  }
+  // Pastille sur deux lignes (« Audio » puis son état) : sur une seule, la rangée passe sous le bouton lecture/pause centré.
+  // « Épisode suivant » se replie par sa largeur (plex.css).
+  function ctlPill(i: number, label: string): HTMLElement {
+    var cut = label.indexOf(' · ');
+    var cls = 'plex-pl-ctl' + (i === 0 ? ' plex-pl-pp' : '') + (label === NEXT_LABEL ? ' plex-pl-nextbtn' : '') + (zone === 'btns' && i === bi ? ' focus' : '');
+    if (cut < 0) return el(doc, cls, label);
+    var b = el(doc, cls + ' plex-pl-two');
+    b.appendChild(el(doc, 'plex-pl-ctl-k', label.slice(0, cut)));
+    b.appendChild(el(doc, 'plex-pl-ctl-v', label.slice(cut + 3)));
+    return b;
   }
   function paintCtl(): void {
     while (ctls.children.length) ctls.removeChild(ctls.children[0]);
     var defs = ctlList();
     for (var i = 0; i < defs.length; i++) {
-      var b = ctls.appendChild(el(doc, 'plex-pl-ctl' + (i === 0 ? ' plex-pl-pp' : '') + (zone === 'btns' && i === bi ? ' focus' : ''), defs[i].label()));
+      var b = ctls.appendChild(ctlPill(i, defs[i].label()));
       // Lecture / pause en icône : ▶ en pause (Entrée reprend), ❚❚ pendant la lecture.
       if (i === 0) b.appendChild(el(doc, 'plex-ic ' + (paused ? 'plex-ic-play' : 'plex-ic-pause')));
     }

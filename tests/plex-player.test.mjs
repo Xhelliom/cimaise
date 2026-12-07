@@ -182,7 +182,7 @@ test('reprise : sans position transmise, le lecteur démarre à zéro même si l
 
 const ctl = (panel) => byClass(panel.el, 'plex-pl-ctl').filter((n) => !n.classList.contains('plex-pl-next'));
 // Bouton lecture / pause : une icône, plus de mot (▶ en pause, ❚❚ pendant la lecture).
-const lbl = (n) => n.textContent || (byClass(n, 'plex-ic-play').length ? '▶' : byClass(n, 'plex-ic-pause').length ? '❚❚' : '');
+const lbl = (n) => n.textContent || n.children.map((x) => x.textContent).filter(Boolean).join(' · ') || (byClass(n, 'plex-ic-play').length ? '▶' : byClass(n, 'plex-ic-pause').length ? '❚❚' : '');
 const focused = (panel) => ctl(panel).filter((n) => n.classList.contains('focus')).map(lbl);
 const jump = (panel) => byClass(panel.el, 'plex-pl-jump')[0];
 const cursor = (panel) => byClass(panel.el, 'plex-pl-cursor')[0];
