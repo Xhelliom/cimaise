@@ -1,7 +1,7 @@
 import { Abortable, Item } from '../api/types';
 import { bifFrameAt, findNextEpisode, inSpan, Markers, Span, parseMarkers, Bif, decidePlayback, hasPreviewIndex, loadBif, directPlaybackUrl, newTranscodeSession, normalizeLang, PlaybackPlan, requestSubtitleSidecar, requestTranscode, stopTranscode, subtitleUrl, trackEntries, trackState, originFromCountries, TrackEntry } from '../playback';
 import { getMetadata } from '../api/library';
-import { xhrBinary, xhrHttp } from '../api/xhr';
+import { xhrBinary } from '../api/xhr';
 import { createProgress, Progress } from '../progress';
 import { Panel } from '../../../tv-core/src/router/router';
 import { Key } from '../../../tv-core/src/keys';
@@ -58,7 +58,7 @@ export function createPlayerPanel(arg: PlexArg, item: Item, startMs?: number, ch
   var c = resolve(arg) as Ctx;
   var doc = c.doc;
   var timers = arg.timers || realTimers();
-  var http = arg.http || xhrHttp;
+  var http = c.http;
   var httpBin = arg.httpBinary || xhrBinary;
   var blobs = arg.blobUrl || {
     create: function (jpeg) { return URL.createObjectURL(new Blob([jpeg], { type: 'image/jpeg' })); },

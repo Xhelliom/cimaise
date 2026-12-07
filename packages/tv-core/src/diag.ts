@@ -25,7 +25,13 @@ export function noteEvent(name: string, t?: number): void {
 }
 // Lignes libres du diagnostic (ex. « fond » : poids, durée et mémoire de la photo de l'accueil), une par clé.
 var notes: { [k: string]: string } = {};
-export function diagNote(k: string, text: string): void { notes[k] = text; }
+// Sur window comme les mesures : une ligne posée par un chunk (plex.js) doit atteindre le diagnostic d'app.js.
+function noteStore(): { [k: string]: string } {
+  if (typeof window === 'undefined') return notes;
+  var w: any = window;
+  return w.__cimaiseNotes || (w.__cimaiseNotes = {});
+}
+export function diagNote(k: string, text: string): void { noteStore()[k] = text; }
 export function usedHeap(): number {
   var mem: any = typeof performance !== 'undefined' ? (performance as any).memory : null;
   return mem && typeof mem.usedJSHeapSize === 'number' ? mem.usedJSHeapSize : -1;
@@ -120,7 +126,8 @@ export function avReport(last?: number): string { var l = avStore(); return (las
 export function report(): string {
   var base = marks.scriptLoaded, lines: string[] = [];
   // Lignes libres en tête (« fond ») : visibles sans défiler.
-  for (var n in notes) if (notes.hasOwnProperty(n)) lines.push(n + ': ' + notes[n]);
+  var all = noteStore();
+  for (var n in all) if (all.hasOwnProperty(n)) lines.push(n + ': ' + all[n]);
   for (var k in marks) if (marks.hasOwnProperty(k)) lines.push(k + ': +' + (marks[k] - base) + ' ms');
   var st = latencyStats();
   if (st) lines.push('latence touche→frame: min ' + st.min + ' / méd ' + st.median + ' / max ' + st.max + ' ms (' + st.n + ')');

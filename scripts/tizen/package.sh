@@ -27,7 +27,8 @@ trap 'rm -rf "$STAGE"' EXIT
 # et .local/unsplash.env (clé du fond d'écran de l'accueil ; origines api. et images.unsplash.com déclarées dans la copie).
 # et .local/artframes.env (ARTFRAMES_URL + ARTFRAMES_TOKEN, jeton d'appareil ; origine Art Frames déclarée dans la copie)
 # et .local/relais.env (RELAIS_URL, relais LAN « Depuis le téléphone » ; relaisUrl pré-rempli, origine déclarée dans la copie).
-node "$REPO_ROOT/scripts/build/local-config.mjs" "$REPO_ROOT/$APP_DIR" "$STAGE" "$LOCAL_DIR/ha.env" "$LOCAL_DIR/overseerr.env" "$LOCAL_DIR/unsplash.env" "$LOCAL_DIR/artframes.env" "$LOCAL_DIR/relais.env"
+# et .local/plex.env (seule l'origine http://<ip LAN>:<port> de PLEX_SERVER_URL est déclarée : repli Plex sans internet).
+node "$REPO_ROOT/scripts/build/local-config.mjs" "$REPO_ROOT/$APP_DIR" "$STAGE" "$LOCAL_DIR/ha.env" "$LOCAL_DIR/overseerr.env" "$LOCAL_DIR/unsplash.env" "$LOCAL_DIR/artframes.env" "$LOCAL_DIR/relais.env" "$LOCAL_DIR/plex.env"
 # REQUIRED_VERSION (env de la cible, ex. 4.0 pour TV2) : réécrit dans la COPIE seulement ; le config.xml source ne bouge pas.
 if [ -n "${REQUIRED_VERSION:-}" ]; then
   [[ "$REQUIRED_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || die "REQUIRED_VERSION « $REQUIRED_VERSION » invalide (ex. 4.0)"

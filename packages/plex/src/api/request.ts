@@ -9,10 +9,10 @@ function fail(msg: string, status?: number): PlexError {
 
 // Requête vers plex.tv (token de compte) ou un serveur ; renvoie le JSON, ou null si le corps est vide.
 export function requestJson(http: Http, id: Identity, method: string, url: string, token: string | undefined,
-  extra: { [k: string]: string } | null, cb: Callback<any>) {
+  extra: { [k: string]: string } | null, cb: Callback<any>, timeoutMs?: number) {
   var h = plexHeaders(id, token);
   if (extra) for (var k in extra) if (extra.hasOwnProperty(k)) h[k] = extra[k];
-  return http({ method: method, url: url, headers: h, timeoutMs: 10000 }, function (err, res) {
+  return http({ method: method, url: url, headers: h, timeoutMs: timeoutMs || 10000 }, function (err, res) {
     if (err || !res) return cb(fail(err ? err.message : 'pas de réponse'));
     if (res.status < 200 || res.status >= 300) return cb(fail('HTTP ' + res.status, res.status));
     if (!res.body) return cb(null, null);

@@ -5,3 +5,4 @@ export * from './pin';
 export * from './resources';
 export * from './library';
 export * from './media';
+export * from './lan';
