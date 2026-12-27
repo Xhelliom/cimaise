@@ -12,7 +12,8 @@ var styled = false;
 // Adresse et jeton relus dans cimaise.v1 (ou le paquet) à chaque requête.
 function config(): ArtFramesConfig | null { return artframesConfigFrom(loadStored().prefs); }
 
-function createPanel(): Panel {
+// nav : routeur de l'app ; la fiche d'une œuvre s'empile sur l'écran, Retour la dépile.
+function createPanel(arg: { nav: { push(p: Panel): void; pop(): void } }): Panel {
   if (!styled) {
     styled = true;
     var s = document.createElement('style');
@@ -21,7 +22,7 @@ function createPanel(): Panel {
   }
   // artMode : la bascule en mode Art (AF4, carte art-frames « Basculer en mode Art sur une demande d'affichage explicite de
   // l'API », a47b71f) existe. Un Art Frames sans AF4 ignore le champ : la tâche finit « refusée » (programme en cours).
-  return createArtFramesPanel({ http: xhrHttp, tiles: xhrTile, config: config, artMode: true });
+  return createArtFramesPanel({ http: xhrHttp, tiles: xhrTile, config: config, artMode: true, nav: arg.nav });
 }
 
 (function (w: any) {

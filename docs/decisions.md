@@ -1317,3 +1317,25 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Serveur.** « Connexions sécurisées » doit être sur « Préférées » ; le message d’erreur le dit quand le repli échoue.
 - **Coût.** `app.js` 49 789 → 49 909 o (+120 o : lignes de diagnostic partagées entre bundles). `plex.js`
   119 138 → 122 725 o (+3,5 Ko, chargé à la demande). `app.css` inchangé ; aucune dépendance, aucune minuterie.
+
+## 2026-12-27 — Art Frames : la fiche d'une œuvre, un deuxième OK pour afficher
+
+- **Quoi.** OK sur une œuvre ouvre sa fiche (`packages/artframes/src/ui/artwork.ts`, maquette 5-fiche.png) **sans rien envoyer** ;
+  « Afficher sur la Frame » y a le focus. Un écran (Matin, Météo…) s'affiche toujours au premier OK.
+- **Boutons.** « Garder dans Ma sélection » et « Ne plus montrer » seulement si `kind` vaut `discovery` (celui de l'œuvre, sinon
+  celui de la liste demandée). « Ne plus montrer » n'a pas de retour en arrière côté Art Frames : à chaque changement d'œuvre, le
+  focus revient sur « Afficher », jamais sur lui. La rangée Découvertes arrive avec la carte « Chez moi » : d'ici là, aucune
+  liste de l'écran ne contient de découverte.
+- **Suivi de tâche** sorti dans `ui/job.ts`, **un seul pour les deux écrans** : une demande à la fois, et quitter la fiche ne perd
+  pas le résultat, dit par la liste. Radio : 120 relectures au plus (elle cherche d'abord une œuvre), 45 pour le reste.
+- **Navigation.** La fiche lit sa liste d'origine en direct (`ArtworkSource`) : elle demande la page suivante près de la fin. Retour
+  rend la liste **telle qu'elle était**, focus compris, même après Gauche ou Droite.
+- **Image.** `picture_url` (1040×780 au plus) si Art Frames la donne, sinon ou en cas d'échec la vignette 480×270 agrandie à
+  1040×585. Une seule en mémoire, libérée à chaque changement ; touche maintenue : seule la dernière est lue (150 ms).
+- **Compatibilité.** `year`, `museum`, `picture_url` viennent du lot art-frames « AJ », pas encore sur `homelab` : absents, leur
+  ligne est cachée. Leurs réponses de maquette suivent `docs/api.md` de sa branche, elles ne sont pas enregistrées.
+- **Corrigé au passage.** Le titre des œuvres de la rangée était invisible : `top:392px` des affiches Plex (`app.css`) le poussait
+  hors de la rangée. L'aperçu servait aussi un 404 pour `artframes.js`.
+- **Coût.** `app.js` 49 909 → 49 968 o (+59 o, routeur passé au module). `artframes.js` 29,4 Ko, toujours chargé à la première
+  ouverture. `app.css` inchangé ; aucune dépendance ; aucune minuterie hors suivi et changement d'œuvre.
+- **Non fait.** Essai sur la Frame.

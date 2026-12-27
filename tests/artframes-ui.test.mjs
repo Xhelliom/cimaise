@@ -1,5 +1,5 @@
-// Écran Art Frames (packages/artframes/src/ui/home.ts) : en tête, rangées « Ma sélection » et « Écrans », OK = afficher puis
-// suivi de la tâche, « Revenir à l'œuvre du jour », Retour sans rien envoyer, vignettes en blob: libérées. Transport, vignettes,
+// Écran Art Frames (packages/artframes/src/ui/home.ts) et fiche d'une œuvre (artwork.ts) : en tête, rangées « Ma sélection »
+// et « Écrans », OK sur une œuvre = sa fiche, puis afficher et suivi de la tâche, « Revenir à l'œuvre du jour », Retour sans rien envoyer, vignettes en blob: libérées. Transport, vignettes,
 // minuteries et DOM factices, nourris des réponses enregistrées sur art-frames (mocks/artframes/api.json).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,12 +49,14 @@ function fakeHttp(over = {}) {
   const calls = [], pending = [];
   const routes = {
     'GET /state': rec('state'), 'GET /artworks': rec('artworks'), 'GET /layouts': rec('layouts'),
-    'POST /show': rec('show'), 'GET /jobs': rec('job-shown'), 'POST /resume': rec('resume'), ...over
+    'POST /show': rec('show'), 'GET /jobs': rec('job-shown'), 'POST /resume': rec('resume'),
+    'POST /keep': rec('keep'), 'POST /hide': rec('hide'), 'POST /radio': rec('radio'), ...over
   };
   const http = (req, cb) => {
     calls.push(req);
     const path = req.url.replace(CFG.url + '/api/v1', '').replace(/[?/][^/]*$/, (m) => (m.charAt(0) === '?' ? '' : m));
-    const key = req.method + ' ' + (path.startsWith('/jobs') ? '/jobs' : path.replace(/\?.*$/, ''));
+    const act = /\/artworks\/[^/]+\/(keep|hide)$/.exec(req.url);
+    const key = act ? req.method + ' /' + act[1] : req.method + ' ' + (path.startsWith('/jobs') ? '/jobs' : path.replace(/\?.*$/, ''));
     let r = routes[key];
     if (typeof r === 'function') r = r(req);
     if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];
@@ -79,9 +81,22 @@ function fakeTimers() {
 
 function open(opts = {}) {
   const f = fakeHttp(opts.routes), t = fakeTiles(), timers = fakeTimers(), doc = fakeDoc();
-  const p = U.createArtFramesPanel({ http: f.http, tiles: t.tiles, timers, doc, config: opts.config || (() => CFG), artMode: opts.artMode !== false });
-  return { p, f, t, timers, root: p.el };
+  // Routeur réduit à sa pile : mêmes appels suspend, resume et destroy que tv-core.
+  const stack = [];
+  const nav = {
+    push: (x) => { stack[stack.length - 1].suspend(); stack.push(x); },
+    pop: () => { stack.pop().destroy(); stack[stack.length - 1].resume(); },
+  };
+  const p = U.createArtFramesPanel({ http: f.http, tiles: opts.tiles || t.tiles, timers, doc, config: opts.config || (() => CFG), artMode: opts.artMode !== false, nav });
+  stack.push(p);
+  const top = () => stack[stack.length - 1];
+  const key = (...ks) => ks.forEach((k) => { if (!top().onKey(k) && k === 'back') nav.pop(); });
+  return { p, f, t, timers, root: p.el, key, top, stack };
 }
+const buttons = (root) => byClass(root, 'afw-btn').map((b) => b.textContent);
+const focused = (root) => byClass(root, 'afw-btn').filter((b) => b.className.includes('focus')).map((b) => b.textContent);
+const list = (name, kind) => ({ status: 200, body: JSON.stringify({ next_cursor: null, artworks: FX[name].body.artworks.map((a) => ({ ...a, ...(kind ? { kind } : {}) })) }) });
+const posts = (f) => f.calls.filter((c) => c.method === 'POST');
 const body = (call) => JSON.parse(call.body);
 
 test('ouverture : état, Ma sélection et écrans demandés avec le jeton ; en tête ce que la Frame montre et l’œuvre du jour', () => {
@@ -119,39 +134,166 @@ test('Écrans : Matin, Météo, Actualités, Photos, prêts seulement, dans cet 
   assert.deepEqual(byClass(byClass(root, 'af-r2')[0], 'vlabel').map((l) => l.textContent), ['Matin', 'Actualités', 'Photos']);
 });
 
-test('OK sur une œuvre : POST /show avec artMode, suivi de la tâche, « Sur la Frame maintenant », état relu', () => {
-  const { p, f, timers, root } = open({ routes: { 'GET /state': [rec('state'), rec('state-held')] } });
+test('OK sur une œuvre : la fiche s’ouvre, rien n’est envoyé ; un deuxième OK l’affiche, suit la tâche et relit l’état', () => {
+  const { p, f, timers, root, key, top } = open({ routes: { 'GET /state': [rec('state'), rec('state-held')] } });
   f.flush();
-  p.onKey('right');
-  p.onKey('enter');
+  key('right', 'enter');
+  assert.notEqual(top(), p, 'fiche empilée');
+  assert.equal(f.calls.length, 3, 'ouvrir la fiche n’envoie rien');
+  const fiche = top().el;
+  assert.equal(text(fiche, 'afw-title'), 'Red');
+  assert.equal(text(fiche, 'afw-sur'), 'Ma sélection');
+  assert.deepEqual(focused(fiche), ['Afficher sur la Frame']);
+  key('enter');
   const show = f.calls[3];
   assert.equal(show.method + ' ' + show.url, 'POST http://af.test:8765/api/v1/show');
   assert.deepEqual(body(show), { tv: 'main', artwork: RED.id, artMode: true });
-  assert.equal(text(root, 'af-msg'), 'Envoi : « Red »…');
-  p.onKey('enter');
+  assert.equal(text(fiche, 'afw-msg'), 'Envoi : « Red »…');
+  key('enter');
   assert.equal(f.calls.length, 4, 'une seule demande à la fois');
-  assert.equal(text(root, 'af-msg'), 'Une demande est déjà en cours');
+  assert.equal(text(fiche, 'afw-msg'), 'Une demande est déjà en cours');
   f.flush();
   assert.equal(timers.q[0].ms, 1000);
   timers.run();
   assert.equal(f.calls[4].url, 'http://af.test:8765/api/v1/jobs/' + FX.show.body.job);
   f.flush();
-  assert.equal(text(root, 'af-msg'), 'Sur la Frame maintenant : « Red »');
+  assert.equal(text(fiche, 'afw-msg'), 'Sur la Frame maintenant : « Red »');
   assert.match(f.calls[5].url, /\/state\?tv=main$/, 'état relu après le résultat');
+  key('back');
+  assert.equal(top(), p);
   assert.equal(text(root, 'af-now'), '« Red »');
   assert.match(text(root, 'af-mode'), /^En mode Art · choisi jusqu’à \d\d:\d\d$/);
   assert.deepEqual(byClass(byClass(root, 'af-r1')[0], 'vbadge').map((b) => b.parent.children[1].textContent), ['Red'], 'badge déplacé');
 });
 
+test('Retour pendant le suivi : le résultat est dit sur l’écran d’origine', () => {
+  const { f, timers, root, key } = open();
+  f.flush();
+  key('enter', 'enter');
+  f.flush();
+  key('back');
+  assert.equal(text(root, 'af-msg'), 'Envoi : « Blue »…');
+  timers.run(); f.flush();
+  assert.equal(text(root, 'af-msg'), 'Sur la Frame maintenant : « Blue »');
+});
+
+test('fiche avec l’Art Frames d’aujourd’hui : lignes sans donnée cachées, vignette à la place de l’image', () => {
+  const { f, t, key, top } = open();
+  f.flush();
+  key('enter');
+  const fiche = top().el;
+  for (const c of ['afw-by', 'afw-mus']) assert.equal(byClass(fiche, c)[0].style.display, 'none', c);
+  assert.equal(t.asked[t.asked.length - 1].url, CFG.url + BLUE.tile_url);
+  t.flush();
+  const img = byClass(fiche, 'afw-img')[0];
+  assert.match(img.getAttribute('src'), /^blob:/);
+  assert.equal(img.className, 'afw-img tile');
+  assert.deepEqual(buttons(fiche), ['Afficher sur la Frame', 'Plus comme celle-ci']);
+});
+
+test('fiche avec year, museum et picture_url : « artiste, année », musée, image entière ; image en échec : la vignette', () => {
+  const asked = [];
+  const tiles = (cfg, url, cb) => { asked.push(url); if (/picture/.test(url)) cb(new Error('HTTP 404')); else cb(null, 'blob:v'); return { abort() {} }; };
+  const { f, key, top } = open({ routes: { 'GET /artworks': list('artworks-aj') }, tiles });
+  f.flush();
+  asked.length = 0;
+  key('enter');
+  const fiche = top().el;
+  assert.equal(text(fiche, 'afw-by'), 'Vincent van Gogh, 1889');
+  assert.equal(text(fiche, 'afw-mus'), 'J. Paul Getty Museum');
+  assert.deepEqual(asked.map((u) => u.replace(/.*\//, '')), ['picture.jpg?v=0', 'tile.jpg?v=0']);
+  assert.equal(byClass(fiche, 'afw-img')[0].getAttribute('src'), 'blob:v');
+});
+
+test('Gauche et Droite : œuvre voisine, une seule image en mémoire ; Retour rend la rangée au même endroit', () => {
+  const { f, t, timers, root, key, top } = open({ routes: { 'GET /artworks': list('artworks-aj') } });
+  f.flush(); t.flush();
+  key('right', 'enter');
+  t.flush();
+  const fiche = top().el, revoked = [];
+  globalThis.URL.revokeObjectURL = (u) => revoked.push(u);
+  const src = byClass(fiche, 'afw-img')[0].getAttribute('src'), n = t.asked.length;
+  key('down', 'right');
+  assert.equal(text(fiche, 'afw-title'), 'Le jardin');
+  assert.deepEqual(focused(fiche), ['Afficher sur la Frame'], 'le premier bouton reprend le focus');
+  assert.deepEqual(revoked, [src]);
+  key('right');
+  assert.equal(text(fiche, 'afw-title'), 'Le jardin', 'fin de la liste');
+  key('left', 'left');
+  assert.equal(text(fiche, 'afw-title'), 'Irises');
+  assert.equal(t.asked.length, n, 'rien de lu en passant');
+  timers.run();
+  assert.deepEqual(t.asked.slice(n).map((a) => a.url), [CFG.url + '/api/v1/artworks/aj-irises/picture.jpg?v=0']);
+  key('left');
+  t.flush();
+  assert.equal(posts(f).length, 0, 'rien d’envoyé à la Frame');
+  key('back');
+  assert.equal(byClass(fiche, 'afw-img')[0].getAttribute('src'), null);
+  assert.equal(byClass(byClass(root, 'af-r1')[0], 'focus')[0].children[1].textContent, 'Under the Wave off Kanagawa');
+});
+
+test('Droite près de la fin : la page suivante est demandée et la fiche continue dessus', () => {
+  const page = (from, next) => ({ status: 200, body: JSON.stringify({ next_cursor: next, artworks: Array.from({ length: 24 }, (_, k) => ({ id: 'a' + (from + k), title: 'Œuvre ' + (from + k), tile_url: '/t' + (from + k) })) }) });
+  const { f, key, top } = open({ routes: { 'GET /artworks': [page(0, 'c2'), page(24, null)] } });
+  f.flush();
+  key('enter');
+  for (let i = 0; i < 30; i++) { key('right'); f.flush(); }
+  assert.equal(text(top().el, 'afw-title'), 'Œuvre 30');
+  assert.equal(f.calls.filter((c) => /artworks/.test(c.url)).length, 2);
+});
+
+test('découverte : Garder et Ne plus montrer présents ; gardée, elle ne les propose plus', () => {
+  const { f, key, top } = open({ routes: { 'GET /artworks': list('artworks-discovery', 'discovery') } });
+  f.flush();
+  key('enter');
+  const fiche = top().el;
+  assert.deepEqual(buttons(fiche), ['Afficher sur la Frame', 'Garder dans Ma sélection', 'Plus comme celle-ci', 'Ne plus montrer']);
+  key('up', 'down', 'enter');
+  assert.match(posts(f)[0].url, /\/artworks\/aj-argenteuil\/keep$/);
+  f.flush();
+  assert.equal(text(fiche, 'afw-msg'), 'Dans Ma sélection : « Snow Effect at Argenteuil »');
+  assert.deepEqual(buttons(fiche), ['Afficher sur la Frame', 'Plus comme celle-ci']);
+});
+
+test('Ne plus montrer : l’œuvre quitte la liste, la suivante s’ouvre ; affichée, la tâche est suivie ; plus rien : retour', () => {
+  const { p, f, timers, root, key, top } = open({ routes: { 'GET /artworks': list('artworks-discovery', 'discovery'), 'POST /hide': [rec('hide'), rec('hide-on-screen')] } });
+  f.flush();
+  key('enter', 'down', 'down', 'down', 'down', 'enter');
+  assert.match(posts(f)[0].url, /\/artworks\/aj-argenteuil\/hide$/);
+  f.flush();
+  assert.equal(text(top().el, 'afw-title'), 'Street in Røros in Winter');
+  assert.equal(text(top().el, 'afw-msg'), '« Snow Effect at Argenteuil » ne sera plus montrée');
+  assert.deepEqual(focused(top().el), ['Afficher sur la Frame']);
+  key('down', 'down', 'down', 'enter');
+  f.flush();
+  assert.equal(top(), p, 'liste vide : retour à l’écran');
+  assert.equal(byClass(root, 'af-r1')[0].children[2].textContent, 'Aucune œuvre dans « Ma sélection »');
+  timers.run(); f.flush();
+  assert.equal(text(root, 'af-msg'), 'Sur la Frame maintenant : une autre œuvre');
+});
+
+test('Plus comme celle-ci : POST /radio avec artMode, même suivi ; trop peu connue : le message d’Art Frames', () => {
+  const { f, timers, key, top } = open({ routes: { 'POST /radio': [rec('radio'), rec('radio-too-little-known')] } });
+  f.flush();
+  key('enter', 'down', 'enter');
+  assert.match(posts(f)[0].url, /\/radio$/);
+  assert.deepEqual(body(posts(f)[0]), { tv: 'main', artwork: BLUE.id, artMode: true });
+  f.flush(); timers.run(); f.flush();
+  assert.equal(text(top().el, 'afw-msg'), 'Sur la Frame maintenant : des œuvres proches de « Blue »');
+  key('enter');
+  f.flush();
+  assert.equal(text(top().el, 'afw-msg'), FX['radio-too-little-known'].body.message);
+});
+
 test('suivi : en file puis en cours, la tâche est relue chaque seconde jusqu’au résultat', () => {
   const running = { status: 200, body: JSON.stringify({ id: 'j', tv: 'main', state: 'running', reason: null, message: '' }) };
-  const { p, f, timers, root } = open({ routes: { 'GET /jobs': [running, running, rec('job-shown')] } });
+  const { f, timers, key, top } = open({ routes: { 'GET /jobs': [running, running, rec('job-shown')] } });
   f.flush();
-  p.onKey('enter');
+  key('enter', 'enter');
   f.flush(); timers.run(); f.flush();
-  assert.equal(text(root, 'af-msg'), 'Passage en mode Art : « Blue »…');
+  assert.equal(text(top().el, 'afw-msg'), 'Passage en mode Art : « Blue »…');
   timers.run(); f.flush(); timers.run(); f.flush();
-  assert.equal(text(root, 'af-msg'), 'Sur la Frame maintenant : « Blue »');
+  assert.equal(text(top().el, 'afw-msg'), 'Sur la Frame maintenant : « Blue »');
   assert.equal(f.calls.filter((c) => /jobs/.test(c.url)).length, 3);
 });
 
@@ -178,30 +320,30 @@ test('refus immédiats de /show (écran à régler, file pleine) et Art Frames i
     p.onKey('enter');
     assert.equal(f.calls.filter((c) => c.method === 'POST').length, 2, name + ' : on peut réessayer');
   }
-  const { p, f, root } = open({ routes: { 'POST /show': { status: 0, body: '' } } });
+  const { f, key, top } = open({ routes: { 'POST /show': { status: 0, body: '' } } });
   f.flush();
-  p.onKey('enter');
+  key('enter', 'enter');
   f.flush();
-  assert.equal(text(root, 'af-msg'), 'Art Frames injoignable');
+  assert.equal(text(top().el, 'afw-msg'), 'Art Frames injoignable');
 });
 
 test('non confirmé (AF4) et tâche oubliée', () => {
   const unconf = { status: 200, body: JSON.stringify({ id: 'j', tv: 'main', state: 'unconfirmed', reason: 'unconfirmed', message: 'x', art_mode: 'unconfirmed' }) };
   const a = open({ routes: { 'GET /jobs': unconf } });
-  a.f.flush(); a.p.onKey('enter'); a.f.flush(); a.timers.run(); a.f.flush();
-  assert.equal(text(a.root, 'af-msg'), 'Envoyé, mais la TV n’a pas confirmé le mode Art : « Blue »');
+  a.f.flush(); a.key('enter', 'enter'); a.f.flush(); a.timers.run(); a.f.flush();
+  assert.equal(text(a.top().el, 'afw-msg'), 'Envoyé, mais la TV n’a pas confirmé le mode Art : « Blue »');
   const b = open({ routes: { 'GET /jobs': rec('job-unknown') } });
-  b.f.flush(); b.p.onKey('enter'); b.f.flush(); b.timers.run(); b.f.flush();
-  assert.equal(text(b.root, 'af-msg'), 'Résultat inconnu : Art Frames a oublié la demande');
+  b.f.flush(); b.key('enter', 'enter'); b.f.flush(); b.timers.run(); b.f.flush();
+  assert.equal(text(b.top().el, 'afw-msg'), 'Résultat inconnu : Art Frames a oublié la demande');
 });
 
 test('sans bascule en mode Art (artMode faux) : rien de plus envoyé, « s’affichera en mode Art »', () => {
-  const { p, f, timers, root } = open({ artMode: false });
+  const { f, timers, key, top } = open({ artMode: false });
   f.flush();
-  p.onKey('enter');
+  key('enter', 'enter');
   assert.deepEqual(body(f.calls[3]), { tv: 'main', artwork: BLUE.id });
   f.flush(); timers.run(); f.flush();
-  assert.equal(text(root, 'af-msg'), 'S’affichera en mode Art : « Blue »');
+  assert.equal(text(top().el, 'afw-msg'), 'S’affichera en mode Art : « Blue »');
 });
 
 test('« Revenir à l’œuvre du jour » : Haut puis OK, POST /resume, le programme reprend', () => {
@@ -222,6 +364,7 @@ test('« Revenir à l’œuvre du jour » : Haut puis OK, POST /resume, le progr
 test('Retour : non consommé, rien envoyé ; quitter coupe le suivi et libère les vignettes', () => {
   const { p, f, t, timers, root } = open();
   f.flush(); t.flush();
+  p.onKey('down');
   p.onKey('enter');
   f.flush();
   const n = f.calls.length;

@@ -69,11 +69,12 @@ test('état : GET /api/v1/state?tv=main, en-tête Bearer, vignettes en adresse a
   assert.equal(req.body, undefined);
   assert.ok(req.timeoutMs > 0);
   const art = FX.state.body.artwork;
+  const more = { year: '', museum: '', pictureUrl: '', kind: '' };   // Art Frames sans ces champs : vides, jamais undefined
   assert.deepEqual(s, {
     tv: { id: 'main', name: 'Frame 1' }, power: 'on', artMode: true, checkedAt: '2026-12-05T08:00:00+01:00',
     screen: { id: 'artwork', name: 'Artwork' },
-    artwork: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url },
-    pause: null, artworkOfDay: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url }
+    artwork: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url, ...more },
+    pause: null, artworkOfDay: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url, ...more }
   });
 });
 
@@ -101,6 +102,33 @@ test('œuvres : GET /api/v1/artworks, curseur encodé, dernière page → nextCu
   assert.equal(p2.nextCursor, 'a b/c');
   const [e3] = await sync((cb) => api.listArtworks(one('artworks-bad-cursor'), CFG, 'nope', cb));
   assert.deepEqual([e3.code, e3.status, e3.reason], ['invalid', 400, 'bad-cursor']);
+});
+
+test('œuvres : year, museum et picture_url lus s’ils sont là ; kind de l’œuvre, sinon « selection » pour cette liste', async () => {
+  const [, old] = await sync((cb) => api.listArtworks(one('artworks'), CFG, null, cb));
+  assert.deepEqual(old.artworks.map((a) => [a.year, a.museum, a.pictureUrl, a.kind]), [['', '', '', 'selection'], ['', '', '', 'selection']]);
+  const body = structuredClone(FX['artworks-aj'].body);
+  body.artworks[0].kind = 'discovery';
+  const [, p] = await sync((cb) => api.listArtworks(fakeHttp([[/./, { status: 200, body: JSON.stringify(body) }]]), CFG, null, cb));
+  assert.deepEqual([p.artworks[0].year, p.artworks[0].museum, p.artworks[0].kind], ['1889', 'J. Paul Getty Museum', 'discovery']);
+  assert.equal(p.artworks[0].pictureUrl, 'http://af.example.test:8765/api/v1/artworks/aj-irises/picture.jpg?v=0');
+  assert.deepEqual([p.artworks[2].year, p.artworks[2].museum], ['', ''], 'museum null : vide');
+});
+
+test('garder, ne plus montrer, radio : routes, corps, tâches rendues ; 409 too-little-known rend le message d’Art Frames', async () => {
+  const k = one('keep');
+  assert.equal((await sync((cb) => api.keepArtwork(k, CFG, 'a b', cb)))[0], null);
+  assert.deepEqual([k.calls[0].method, k.calls[0].url, k.calls[0].body], ['POST', 'http://af.example.test:8765/api/v1/artworks/a%20b/keep', undefined]);
+  const h = one('hide');
+  assert.deepEqual((await sync((cb) => api.hideArtwork(h, CFG, 'x', cb)))[1], []);
+  assert.deepEqual([h.calls[0].method, h.calls[0].url], ['POST', 'http://af.example.test:8765/api/v1/artworks/x/hide']);
+  assert.deepEqual((await sync((cb) => api.hideArtwork(one('hide-on-screen'), CFG, 'x', cb)))[1], [{ tv: 'main', job: '7WePw6u5up_d' }]);
+  const r = one('radio');
+  assert.equal((await sync((cb) => api.startRadio(r, CFG, { artwork: 'x', artMode: true }, cb)))[1], '7WePw6u5up_d');
+  assert.equal(r.calls[0].url, 'http://af.example.test:8765/api/v1/radio');
+  assert.deepEqual(JSON.parse(r.calls[0].body), { tv: 'main', artwork: 'x', artMode: true });
+  const [e] = await sync((cb) => api.startRadio(one('radio-too-little-known'), CFG, { artwork: 'x' }, cb));
+  assert.deepEqual([e.code, e.message], ['too-little-known', FX['radio-too-little-known'].body.message]);
 });
 
 test('écrans : GET /api/v1/layouts, ready conservé', async () => {
@@ -262,6 +290,16 @@ test('maquette de l’aperçu : mêmes réponses enregistrées, jeton de maquett
   assert.equal(artframesMock('POST', '/__artframes/api/v1/show', A, '{"artwork":"x","layout":"y"}')[0], 400);
   const [ts, , tt] = artframesMock('GET', FX.artworks.body.artworks[0].tile_url.replace(/^/, '/__artframes').split('?')[0], A);
   assert.deepEqual([ts, tt], [200, 'image/svg+xml']);
+  // Lot « AJ » : image entière, découvertes, garder, ne plus montrer, radio.
+  const call = (m, p, b) => artframesMock(m, '/__artframes' + p, A, b);
+  assert.equal(call('GET', '/api/v1/artworks/aj-irises/picture.jpg?v=0')[2], 'image/svg+xml');
+  assert.equal(call('GET', `/api/v1/artworks/${id}/picture.jpg`)[0], 404, 'œuvre d’aujourd’hui : pas d’image entière');
+  assert.deepEqual(call('GET', '/api/v1/artworks?kind=discovery')[1], FX['artworks-discovery'].body);
+  assert.equal(call('POST', '/api/v1/artworks/aj-argenteuil/keep')[1].status, 'kept');
+  assert.equal(call('POST', '/api/v1/artworks/aj-argenteuil/hide')[1].status, 'hidden');
+  assert.equal(call('POST', '/api/v1/artworks/aj-irises/hide')[0], 404, 'seulement une découverte');
+  assert.equal(call('POST', '/api/v1/radio', '{"artwork":"aj-irises"}')[0], 202);
+  assert.equal(call('POST', '/api/v1/radio', JSON.stringify({ artwork: id }))[0], 409);
   // Le client tourne contre la maquette (transport branché sur artframesMock).
   const http = (req, cb) => { const [st, body] = artframesMock(req.method, req.url.replace('http://apercu', ''), req.headers.Authorization, req.body); setImmediate(() => cb(null, { status: st, body: JSON.stringify(body) })); return { abort() {} }; };
   const cfg = { url: 'http://apercu/__artframes', token: 'maquette-apercu' };

@@ -133,13 +133,29 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden}
 const AF_TOKEN = 'maquette-apercu';
 const afSessionScript = async () => [`try{var k='cimaise.v1',d=JSON.parse(localStorage.getItem(k)||'null')||{version:1,prefs:{}};d.prefs=d.prefs||{};if(!d.prefs.artframesUrl||!d.prefs.artframesToken){d.prefs.artframesUrl=location.origin+'/__artframes';d.prefs.artframesToken=${JSON.stringify(AF_TOKEN)};localStorage.setItem(k,JSON.stringify(d));}}catch(e){}`, 'text/javascript'];
 const afTile = (title, n) => `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="240" y="145" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`;
+// Image entière : proportions variées, jamais plus de 1040×780 (contrat de picture.jpg).
+const afPicture = (title, n) => { const [w, h] = [[900, 758], [1040, 640], [560, 780]][n % 3]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="${w / 2}" y="${h / 2}" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`; };
 export const artframesMock = (method, url, auth, body) => {
   const fx = JSON.parse(readFileSync(`${root}mocks/artframes/api.json`, 'utf8'));
   const send = (name) => [fx[name].status, fx[name].body];
   const u = new URL(url, 'http://maquette'), path = u.pathname.replace(/^\/__artframes/, '');
   if (!path.startsWith('/api/v1/')) return [404, { status: 'not-found' }];
   if (auth !== 'Bearer ' + AF_TOKEN) return send('signed-out');
-  const arts = fx.artworks.body.artworks;
+  // « Ma sélection » : les deux œuvres enregistrées (Art Frames d'aujourd'hui, sans year, museum ni picture_url), puis celles du
+  // lot « AJ » d'après son contrat. Découvertes : ?kind=discovery.
+  const mine = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], found = fx['artworks-discovery'].body.artworks;
+  const arts = [...mine, ...found];
+  const pic = /^\/api\/v1\/artworks\/([^/]+)\/picture\.jpg$/.exec(path);
+  if (pic && method === 'GET') {
+    const i = arts.findIndex((a) => a.id === pic[1] && a.picture_url);
+    return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afPicture(arts[i].title, i), 'image/svg+xml'];
+  }
+  const act = /^\/api\/v1\/artworks\/([^/]+)\/(keep|hide)$/.exec(path);
+  if (act && method === 'POST') {
+    const a = (act[2] === 'keep' ? arts : found).find((x) => x.id === act[1]);
+    if (!a) return send('show-unknown-artwork');
+    return act[2] === 'keep' ? [200, { status: 'kept', artwork: a }] : send('hide');
+  }
   const tile = /^\/api\/v1\/artworks\/([^/]+)\/tile\.jpg$/.exec(path);
   if (tile && method === 'GET') {
     const i = arts.findIndex((a) => a.id === tile[1]);
@@ -148,9 +164,19 @@ export const artframesMock = (method, url, auth, body) => {
   const route = method + ' ' + path;
   if (route === 'GET /api/v1/ping') return send('ping');
   if (route === 'GET /api/v1/state') return u.searchParams.get('tv') && u.searchParams.get('tv') !== 'main' ? send('state-unknown-tv') : send('state');
-  if (route === 'GET /api/v1/artworks') return u.searchParams.get('cursor') ? send('artworks-bad-cursor') : send('artworks');
+  if (route === 'GET /api/v1/artworks') {
+    if (u.searchParams.get('cursor')) return send('artworks-bad-cursor');
+    return u.searchParams.get('kind') === 'discovery' ? send('artworks-discovery') : [200, { artworks: mine, next_cursor: null }];
+  }
   if (route === 'GET /api/v1/layouts') return send('layouts');
   if (route === 'POST /api/v1/resume') return send('resume');
+  // Radio : l'œuvre « Blue » est trop peu connue (409), les autres partent.
+  if (route === 'POST /api/v1/radio') {
+    let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
+    if (!b || !b.artwork) return send('show-bad-request');
+    if (!arts.some((a) => a.id === b.artwork)) return send('show-unknown-artwork');
+    return b.artwork === mine[0].id ? send('radio-too-little-known') : [202, { job: 'maquette-1' }];
+  }
   if (route === 'POST /api/v1/show') {
     let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
     if (!b || !b.artwork === !b.layout) return send('show-bad-request');
@@ -209,6 +235,7 @@ const routes = {
   '/demo/fonts/outfit-latin.woff2': async () => [readFileSync(`${root}packages/launcher/src/home/fonts/outfit-latin.woff2`), 'font/woff2'],
   '/app/plex.js': async () => [await bundle('apps/tv/src/chunks/plex.ts'), 'text/javascript'],
   '/app/settings.js': async () => [await bundle('apps/tv/src/chunks/settings.ts'), 'text/javascript'],
+  '/app/artframes.js': async () => [await bundle('apps/tv/src/chunks/artframes.ts'), 'text/javascript'],
   '/app/overseerr.js': async () => [await bundle('apps/tv/src/chunks/overseerr.ts'), 'text/javascript'],
   '/app/fonts/outfit-latin.woff2': async () => [readFileSync(`${root}packages/launcher/src/home/fonts/outfit-latin.woff2`), 'font/woff2'],
   '/app/app.css': async () => [await bundle('apps/tv/src/style.css', { external: ['*.woff2'] }), 'text/css'],
