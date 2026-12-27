@@ -14,7 +14,7 @@ before(async () => {
   const es5 = join(mkdtempSync(join(tmpdir(), 'app-')), 'es5');
   const t = spawnSync('node_modules/.bin/tsc', ['-p', 'apps/tv/tsconfig.json', '--outDir', es5], { encoding: 'utf8' });
   assert.equal(t.status, 0, t.stdout + t.stderr);
-  for (const [name, p] of [['app', 'index'], ['plex', 'chunks/plex'], ['settings', 'chunks/settings'], ['overseerr', 'chunks/overseerr'], ['artframes', 'chunks/artframes']]) {
+  for (const [name, p] of [['app', 'index'], ['plex', 'chunks/plex'], ['settings', 'chunks/settings'], ['overseerr', 'chunks/overseerr'], ['artframes', 'chunks/artframes'], ['explorer', 'chunks/explorer']]) {
     const r = await build({ entryPoints: [join(es5, `apps/tv/src/${p}.js`)], bundle: true, write: false, format: 'iife', target: 'es5', logLevel: 'silent' });
     code[name] = r.outputFiles[0].text;
   }

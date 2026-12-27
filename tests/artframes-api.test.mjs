@@ -258,6 +258,37 @@ test('tester : GET /api/v1/ping', async () => {
   assert.equal(e2.code, 'format');
 });
 
+test('Explorer : rangées, œuvres filtrées et total, valeurs des filtres, garder, afficher et radio par work', async () => {
+  const base = 'http://af.example.test:8765/api/v1';
+  const [, rows] = await sync((cb) => api.getExplorer(one('explorer'), CFG, cb));
+  assert.deepEqual(rows.theme[0], { key: 'winter', name: 'Neige et hiver', style: '', count: 498, tileUrl: base + '/explorer/thumbs/commons/29840616.webp' });
+  assert.equal(rows.epoch[0].style, 'Impressionnisme et Belle Époque');
+  const h = one('explorer-works');
+  const [, page] = await sync((cb) => api.listExplorerWorks(h, CFG, { theme: 'winter', epoch: '1870-1914' }, '24', cb));
+  assert.equal(h.calls[0].url, base + '/explorer/works?theme=winter&epoch=1870-1914&cursor=24');
+  assert.deepEqual([page.total, page.nextCursor], [215, '24']);
+  assert.deepEqual(page.artworks.map((a) => [a.id, a.work, a.kind]), [['', 'commons:29840616', ''], ['aj-argenteuil', 'commons:7', 'selection']]);
+  const h2 = one('explorer-filters');
+  const [, fl] = await sync((cb) => api.getExplorerFilters(h2, CFG, { theme: 'winter' }, cb));
+  assert.equal(h2.calls[0].url, base + '/explorer/filters?theme=winter');
+  assert.deepEqual([fl.epoch.total, fl.epoch.values[0].count, fl.epoch.values[1].style], [498, 215, '']);
+  const h3 = one('explorer-keep');
+  const [, job] = await sync((cb) => api.keepWork(h3, CFG, 'commons:7', cb));
+  assert.deepEqual([job, h3.calls[0].method + ' ' + h3.calls[0].url, h3.calls[0].body], ['keepWork1', 'POST ' + base + '/explorer/keep', '{"work":"commons:7"}']);
+  const [, kept] = await sync((cb) => api.getJob(one('job-kept'), CFG, job, cb));
+  assert.deepEqual([kept.state, kept.artwork], ['kept', 'new-1']);
+  const h4 = one('show');
+  await sync((cb) => api.show(h4, CFG, { work: 'commons:7' }, cb));
+  await sync((cb) => api.startRadio(h4, CFG, { work: 'commons:7' }, cb));
+  assert.deepEqual(h4.calls.map((c) => JSON.parse(c.body)), [{ tv: 'main', work: 'commons:7' }, { tv: 'main', work: 'commons:7' }]);
+  const [e1] = await sync((cb) => api.show(h4, CFG, { work: 'a:1', artwork: 'b' }, cb));
+  assert.equal(e1.code, 'invalid');
+  const [e2] = await sync((cb) => api.keepWork(one('unknown-work'), CFG, 'x:1', cb));
+  assert.deepEqual([e2.code, e2.message], ['not-found', 'œuvre introuvable']);
+  const [e3] = await sync((cb) => api.getExplorer(one('unreadable-catalogue'), CFG, cb));
+  assert.equal(e3.status, 503);
+});
+
 test('jeton refusé, Art Frames sans mot de passe, trop d’essais, injoignable, réponse non JSON, non configuré', async () => {
   const [e1] = await sync((cb) => api.getState(one('signed-out'), CFG, 'main', cb));
   assert.deepEqual([e1.code, e1.status, e1.reason], ['unauthorized', 401, 'signed-out']);
@@ -355,12 +386,24 @@ test('maquette de l’aperçu : mêmes réponses enregistrées, jeton de maquett
   assert.equal(call('POST', '/api/v1/resume', '{}')[0], 200);
   assert.deepEqual(state(), FX.state.body, 'automatique');
   assert.equal(call('POST', '/api/v1/radio', JSON.stringify({ artwork: id }))[0], 409);
+  // Explorer : filtres cumulés, refus, et une œuvre affichée n'est qu'une découverte.
+  const works = (q) => call('GET', '/api/v1/explorer/works' + q);
+  assert.ok(works('?genre=landscapes')[1].total > 5000);
+  const both = works('?genre=landscapes&museum=rijks')[1], choices = call('GET', '/api/v1/explorer/filters?genre=landscapes')[1];
+  assert.equal(both.total, choices.museum.values.find((v) => v.key === 'rijks').count);
+  assert.deepEqual([works('?genre=x')[0], works('?cursor=x')[0]], [400, 400]);
+  const w = both.works[0], run = (j) => { let r; do r = call('GET', '/api/v1/jobs/' + j.job)[1]; while (r.state === 'running'); return r; };
+  assert.equal(run(call('POST', '/api/v1/show', JSON.stringify({ work: w.work }))[1]).state, 'shown');
+  assert.equal(works('?genre=landscapes&museum=rijks')[1].works[0].kind, 'discovery');
+  assert.equal(run(call('POST', '/api/v1/explorer/keep', JSON.stringify({ work: w.work }))[1]).state, 'kept');
+  assert.equal(works('?genre=landscapes&museum=rijks')[1].works[0].kind, 'selection');
+  assert.equal(call('POST', '/api/v1/show', '{"work":"x:1"}')[0], 404);
   // Le client tourne contre la maquette (transport branché sur artframesMock).
   const http = (req, cb) => { const [st, body] = artframesMock(req.method, req.url.replace('http://apercu', ''), req.headers.Authorization, req.body); setImmediate(() => cb(null, { status: st, body: JSON.stringify(body) })); return { abort() {} }; };
   const cfg = { url: 'http://apercu/__artframes', token: 'maquette-apercu' };
   const [e1, l] = await sync((cb) => api.listArtworks(http, cfg, 'selection', null, cb));
   assert.equal(e1, null);
-  assert.equal(l.artworks[1].tileUrl, 'http://apercu/__artframes' + FX.artworks.body.artworks[0].tile_url);
+  assert.equal(l.artworks[2].tileUrl, 'http://apercu/__artframes' + FX.artworks.body.artworks[0].tile_url);
   const [e2] = await sync((cb) => api.resume(http, cfg, 'main', cb));
   assert.equal(e2, null);
 });

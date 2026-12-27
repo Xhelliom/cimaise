@@ -1,22 +1,24 @@
 import { Panel } from '../../../tv-core/src/router/router';
+import { Lazy } from '../../../tv-core/src/router/lazy';
 import { Key } from '../../../tv-core/src/keys';
-import { createRow, TileInfo, VirtualList } from '../../../tv-core/src/virtual/list';
+import { createGrid } from '../../../tv-core/src/virtual/list';
 import { Abortable, ArtFramesConfig, Artwork, ArtworkKind, Http, Layout, Playlist, TvState } from '../api/types';
 import { getState, listArtworks, listLayouts, listPlaylists, resume, show } from '../api/client';
 import { TileLoader } from '../api/tile';
 import { ARTWORK_CSS, createArtworkPanel } from './artwork';
-import { GRID_CSS } from './grid';
+import { ExplorerModule, ExplorerTab } from './explorer';
+import { createGridPanel, GRID_CSS } from './grid';
 import { createPlaylistPanel, playlistNote } from './playlist';
 import { createTracker, errorText, REAL_TIMERS, Timers } from './job';
-import { createThumbs, Thumbs } from './thumbs';
+import { createRows, Row } from './rows';
 import { countText, createWorks, Works } from './works';
 
-// Écran Art Frames, « Chez moi » (maquette 1-chez-moi.png). En tête : ce que la Frame montre, ou la radio en cours, et la pastille
-// « Revenir à l'automatique » (POST /resume). Dessous, quatre rangées virtualisées qui défilent vers le bas : Ma sélection,
-// Playlists, Découvertes (cachée si vide), Écrans. OK sur une œuvre ouvre sa fiche, sur une playlist la grille de ses œuvres,
-// sans rien envoyer ; OK sur un écran l'affiche aussitôt (POST /show puis suivi de la tâche, job.ts). Garder et Ne plus montrer
-// (fiche) déplacent l'œuvre ici, sans relire les listes.
-// Retour n'est pas consommé : le routeur dépile, rien n'est envoyé. Aucune minuterie hors du suivi d'une tâche.
+// Écran Art Frames. En haut : deux onglets, « Chez moi » (maquette 1-chez-moi.png) et « Explorer » (explorer.ts, dans son propre
+// chunk, chargé quand on l'ouvre), ce que la Frame montre ou la radio en cours, et la pastille « Revenir à l'automatique » (POST
+// /resume). « Chez moi » : quatre rangées virtualisées (rows.ts), Ma sélection, Playlists, Découvertes (cachée si vide), Écrans.
+// OK sur une œuvre ouvre sa fiche, sur une playlist la grille de ses œuvres, sans rien envoyer ; OK sur un écran l'affiche
+// aussitôt (POST /show puis suivi de la tâche, job.ts). Garder et Ne plus montrer (fiche) déplacent l'œuvre ici, sans relire
+// les listes. Retour n'est pas consommé : le routeur dépile, rien n'est envoyé. Aucune minuterie hors du suivi d'une tâche.
 
 export interface ArtFramesArg {
   http: Http;
@@ -27,6 +29,7 @@ export interface ArtFramesArg {
   doc?: Document;
   timers?: Timers;
   nav: { push(p: Panel): void; pop(): void };   // routeur : la fiche s'empile sur cet écran
+  explorer: Lazy<ExplorerModule>;           // chunk de l'onglet Explorer
 }
 
 // Écrans de la V1, dans cet ordre, avec leur nom français (l'API rend le nom anglais du site).
@@ -34,7 +37,6 @@ var SCREENS: { [id: string]: string } = { morning: 'Matin', weather: 'Météo', 
 var SCREEN_ORDER = ['morning', 'weather', 'news', 'photos'];
 
 var AHEAD = 6;         // œuvres restantes avant la fin de la rangée : la page suivante est demandée
-var KEEP = 12;         // vignettes gardées de part et d'autre du focus ; au-delà, l'adresse blob: est libérée
 
 // Heure locale « 17:17 » d'un horodatage ISO 8601 d'Art Frames (« 2026-12-05T16:17:12.603951+00:00 », microsecondes
 // comprises : analysé à la main plutôt que par Date.parse, dont le moteur de 2019 n'est pas garanti sur ce format).
@@ -63,7 +65,7 @@ export function describeState(s: TvState): { now: string; mode: string } {
   return { now: now, mode: mode.replace(/ $/, '') };
 }
 
-var ART_W = 480, ART_H = 270, SCR_W = 360, SCR_H = 160, GAP = 40;
+var ART_W = 480, ART_H = 270, SCR_W = 360, SCR_H = 160;
 var ROW_H = 370;       // pas des rangées de vignettes (maquette)
 
 export var CSS = ARTWORK_CSS +
@@ -71,9 +73,14 @@ export var CSS = ARTWORK_CSS +
   '.af-head{position:absolute;right:505px;top:44px;width:640px;text-align:right}' +
   '.af-now{font-size:30px;font-weight:500;line-height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.af-mode{margin-top:1px;font-size:24px;line-height:32px;color:#a89f92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '.af-tabs{position:absolute;left:120px;top:48px;height:64px;display:flex;font-size:28px;font-weight:500;line-height:64px;white-space:nowrap}' +
+  '.af-tab{flex:none;margin-right:20px;padding:0 32px;border-radius:32px;background:#2a241e;color:#d8cfc2}' +
+  '.af-tab.focus{background:#f4eee4;color:#15120f}' +
+  '.af-tab.on{background:#d6b679;color:#15120f}' +
+  '.af-tab.on.focus{box-shadow:0 0 0 6px #f4eee4}' +
   '.af-pill{position:absolute;right:120px;top:48px;width:357px;height:64px;border-radius:32px;font-size:28px;font-weight:500;line-height:64px;text-align:center;white-space:nowrap;background:#2a241e;color:#d8cfc2}' +
   '.af-pill.focus{background:#f4eee4;color:#15120f}' +
-  '.af-msg{position:absolute;left:120px;top:44px;width:620px;max-height:72px;font-size:28px;font-weight:500;line-height:36px;color:#d6b679;overflow:hidden}' +
+  '.af-msg{position:absolute;left:120px;top:118px;width:1680px;height:32px;font-size:26px;font-weight:500;line-height:32px;color:#d6b679;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   // Rangées : une couche qui défile (transform) sous l'en-tête, coupée par .af-view.
   '.af-view{position:absolute;left:0;top:150px;width:1920px;height:930px;overflow:hidden}' +
   '.af-rows{position:absolute;left:0;top:0;width:1920px;transition:transform .2s ease-out}' +
@@ -93,14 +100,6 @@ export var CSS = ARTWORK_CSS +
   '.af .vbadge{position:absolute;left:14px;top:14px;height:36px;padding:0 16px;border-radius:18px;font-size:22px;font-weight:500;line-height:36px;background:#d6b679;color:#15120f}' +
   GRID_CSS;
 
-// Rangée de l'écran.
-interface Row {
-  wrap: HTMLElement; box: HTMLElement; note: HTMLElement; empty: HTMLElement; list: VirtualList;
-  hidden: boolean;
-  thumbs: Thumbs;
-  key: (k: Key) => void;
-}
-
 export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   var doc = arg.doc || document, timers = arg.timers || REAL_TIMERS, tv = arg.tv || 'main';
   function div(cls: string, text?: string): HTMLElement {
@@ -114,12 +113,15 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   head.appendChild(nowEl);
   head.appendChild(modeEl);
   var pill = div('af-pill', 'Revenir à l’automatique');
-  var view = div('af-view'), layer = div('af-rows');
-  view.appendChild(layer);
+  var tabBox = div('af-tabs'), tabEls = [div('af-tab', 'Chez moi'), div('af-tab', 'Explorer')];
+  tabBox.appendChild(tabEls[0]);
+  tabBox.appendChild(tabEls[1]);
+  var home = createRows({ doc: doc, tiles: arg.tiles, config: arg.config, cls: 'af-home', pitch: ROW_H });
+  root.appendChild(tabBox);
   root.appendChild(msg);
   root.appendChild(head);
   root.appendChild(pill);
-  root.appendChild(view);
+  root.appendChild(home.el);
 
   var state: TvState | null = null;
   var mine = loadWorks('selection'), found = loadWorks('discovery');
@@ -127,8 +129,9 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   var settled: { [id: string]: boolean } = {};   // gardées ou écartées ici : une page demandée avant ne les ramène pas en Découvertes
   var kept: Artwork[] = [];                       // gardées pendant que la fiche est ouverte : déplacées à son retour
   var reqs: { [k: string]: Abortable | null } = {};
-  var active: Row | null;    // null : pastille
-  var held = false;
+  var explorer: ExplorerTab | null = null, tab = 0;   // onglet montré : 0 « Chez moi », 1 « Explorer »
+  var bar = -1;                                        // focus en haut : 0 et 1 les onglets, 2 la pastille ; -1 : les rangées
+  var held = false, gone = false;
 
   function say(t: string): void { msg.textContent = t; }
 
@@ -146,53 +149,18 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
       failed: function (err) {
         var row = w === mine ? mineRow : foundRow;
         row.empty.textContent = errorText(err);
-        setHidden(row, false);
+        home.setHidden(row, false);
       }
     });
     return w;
   }
 
-  // Vignettes loin du focus, ou d'une œuvre partie : libérées.
-  function prune(row: Row): void { row.thumbs.keep(row.list.focus.index - KEEP, row.list.focus.index + KEEP); }
-
-  function dropThumbs(row: Row): void {
-    row.list.release();
-    row.thumbs.hold();
-  }
-
   // --- Rangées
-  function addRow(title: string, cls: string, w: number, h: number, url: (i: number) => string,
-    render: (i: number) => TileInfo | null, onSelect: (i: number) => void): Row {
-    var wrap = div('af-row ' + cls), t = div('af-t', title), note = doc.createElement('span');
-    note.className = 'af-n';
-    t.appendChild(note);
-    wrap.appendChild(t);
-    var box = div('af-box'), empty = div('af-empty', 'Chargement…');
-    wrap.appendChild(box);
-    wrap.appendChild(empty);
-    layer.appendChild(wrap);
-    var row: Row = {
-      wrap: wrap, box: box, note: note, empty: empty, hidden: false,
-      thumbs: createThumbs({ tiles: arg.tiles, config: arg.config, url: url, loaded: function () { row.list.refresh(); } }),
-      list: createRow({
-        container: box, doc: doc, count: 0, itemW: w, itemH: h, gap: GAP, viewportW: 1800, viewportH: h,
-        render: function (i) {
-          var info = render(i);
-          if (info) info.image = row.thumbs.get(i);
-          return info;
-        },
-        onSelect: onSelect
-      }),
-      key: function (k) { row.list.handleKey(k); prune(row); }
-    };
-    return row;
-  }
-
   function worksRow(title: string, cls: string, w: Works): Row {
-    var row = addRow(title, 'af-pics ' + cls, ART_W, ART_H, function (i) { return w.items[i] ? w.items[i].tileUrl : ''; }, function (i) {
+    var row = home.add({ title: title, cls: 'af-pics ' + cls, w: ART_W, h: ART_H, url: function (i) { return w.items[i] ? w.items[i].tileUrl : ''; }, render: function (i) {
       var a = w.items[i];
       return a ? { title: a.title || 'Sans titre', sub: a.artist, badge: a.id === shownArtwork() ? { text: 'Affichée', cls: 'on' } : null } : null;
-    }, function (i) { if (w.items[i]) openArtwork(title, w, i); });
+    }, onSelect: function (i) { if (w.items[i]) openArtwork(title, w, i); } });
     var key = row.key;
     row.key = function (k) { key(k); w.near(row.list.focus.index); };
     return row;
@@ -202,48 +170,58 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   function shownScreen(): string { return state && state.screen && state.screen.id !== 'artwork' ? state.screen.id : ''; }
 
   var mineRow = worksRow('Ma sélection', 'af-mine', mine);
-  var listRow = addRow('Playlists', 'af-pics af-lists', ART_W, ART_H, function (i) { return playlists[i] ? playlists[i].tileUrl : ''; }, function (i) {
+  var listRow = home.add({ title: 'Playlists', cls: 'af-pics af-lists', w: ART_W, h: ART_H, url: function (i) { return playlists[i] ? playlists[i].tileUrl : ''; }, render: function (i) {
     var p = playlists[i];
     return p ? { title: p.name, sub: playlistNote(p), badge: state && state.playlist && state.playlist.id === p.id ? { text: 'En cours', cls: 'on' } : null } : null;
-  }, function (i) {
+  }, onSelect: function (i) {
     if (playlists[i]) arg.nav.push(createPlaylistPanel({
       http: arg.http, tiles: arg.tiles, config: arg.config, artMode: arg.artMode, tv: tv, doc: doc, timers: timers, tracker: tracker, nav: arg.nav,
       playlist: playlists[i], kept: keptWork, hidden: hiddenWork
     }));
-  });
+  } });
   var foundRow = worksRow('Découvertes', 'af-found', found);
   foundRow.note.textContent = 'À garder ou à écarter';
-  foundRow.hidden = true;
-  var scrRow = addRow('Écrans', 'af-scr', SCR_W, SCR_H, function () { return ''; }, function (i) {
+  home.setHidden(foundRow, true);
+  var scrRow = home.add({ title: 'Écrans', cls: 'af-scr', w: SCR_W, h: SCR_H, url: function () { return ''; }, render: function (i) {
     var l = screens[i];
     return l ? { title: SCREENS[l.id] || l.name, badge: l.id === shownScreen() ? { text: 'Affiché', cls: 'on' } : null } : null;
-  }, function (i) { if (screens[i]) showScreen(screens[i].id, 'écran ' + (SCREENS[screens[i].id] || screens[i].name)); });
+  }, onSelect: function (i) { if (screens[i]) showScreen(screens[i].id, 'écran ' + (SCREENS[screens[i].id] || screens[i].name)); } });
 
-  var rows = [mineRow, listRow, foundRow, scrRow];
-  active = mineRow;
+  // --- Onglets et barre du haut
+  function shown() { return tab && explorer ? explorer.rows : home; }
 
-  function shownRows(): Row[] { return rows.filter(function (r) { return !r.hidden; }); }
-
-  // Focus et défilement : la rangée active, et celle d'avant au-dessus d'elle.
   function paint(): void {
-    var vis = shownRows(), at = active ? vis.indexOf(active) : 0;
-    pill.className = active ? 'af-pill' : 'af-pill focus';
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      r.wrap.style.display = r.hidden ? 'none' : '';
-      if (!r.hidden) r.wrap.style.transform = 'translate3d(0,' + vis.indexOf(r) * ROW_H + 'px,0)';
-      r.box.className = r === active ? 'af-box on' : 'af-box';
-      r.list.setActive(r === active);
-    }
-    layer.style.transform = 'translate3d(0,' + -Math.max(0, at - 1) * ROW_H + 'px,0)';
+    for (var i = 0; i < 2; i++) tabEls[i].className = 'af-tab' + (i === tab ? ' on' : '') + (i === bar ? ' focus' : '');
+    pill.className = bar === 2 ? 'af-pill focus' : 'af-pill';
+    shown().focus(bar < 0);
   }
 
-  // Cache ou montre une rangée ; cachée sous le focus, il passe à celle du dessus.
-  function setHidden(row: Row, hidden: boolean): void {
-    if (row.hidden === hidden) return;
-    if (hidden && active === row) { var vis = shownRows(); active = vis[Math.max(0, vis.indexOf(row) - 1)]; }
-    row.hidden = hidden;
+  // L'onglet quitté libère ses images ; ses rangées et leur focus restent.
+  function openTab(i: number): void {
+    if (i === 1 && !explorer) { loadExplorer(); return; }
+    if (i !== tab) {
+      shown().hold();
+      shown().el.style.display = 'none';
+      tab = i;
+      shown().el.style.display = '';
+      shown().wake();
+    }
+    bar = -1;
     paint();
+    if (i === 1) explorer!.open();
+  }
+
+  function loadExplorer(): void {
+    arg.explorer.get(function (m) {
+      if (gone || held || explorer) return;
+      explorer = m.createExplorer({
+        http: arg.http, tiles: arg.tiles, config: arg.config, artMode: arg.artMode, tv: tv, doc: doc, timers: timers, tracker: tracker, nav: arg.nav,
+        kept: keptWork, hidden: hiddenWork,
+        kit: { rows: createRows, grid: createGridPanel, list: createGrid }
+      });
+      root.appendChild(explorer.rows.el);
+      openTab(1);
+    }, function () { if (!gone) say('Explorer : chargement impossible'); });
   }
 
   // --- Lectures
@@ -256,15 +234,15 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
       var d = describeState(s);
       nowEl.textContent = d.now;
       modeEl.textContent = d.mode;
-      for (var i = 0; i < rows.length; i++) rows[i].list.refresh();
+      home.refresh();
     });
   }
 
   function paintWorks(w: Works): void {
     var row = w === mine ? mineRow : foundRow, n = w.items.length;
     row.list.setCount(n);
-    prune(row);
-    if (w === found) { row.empty.textContent = ''; setHidden(row, !n); return; }
+    home.prune(row);
+    if (w === found) { row.empty.textContent = ''; home.setHidden(row, !n); return; }
     row.empty.textContent = n ? '' : 'Aucune œuvre dans « Ma sélection »';
     row.note.textContent = countText(w);
   }
@@ -328,8 +306,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
       remove(found, ks[i].id);
       if (mine.indexOf(ks[i].id) >= 0) continue;
       var f = mine.items.length ? list.focus.index + 1 : 0;
-      mine.items.unshift(ks[i]);
-      paintWorks(mine);
+      mine.prepend(ks[i]);
       if (f > 1) list.setFocus(f);   // rangée au début : la nouvelle venue se voit
     }
   }
@@ -360,33 +337,33 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     el: root,
     onKey: function (k: Key): boolean {
       if (k === 'back') return false;   // Retour : le routeur dépile, rien n'est envoyé
-      if (k === 'up' || k === 'down') {
-        var vis = shownRows(), at = active ? vis.indexOf(active) : -1, next = k === 'up' ? at - 1 : at + 1;
-        if (next >= -1 && next < vis.length) { active = next < 0 ? null : vis[next]; paint(); }
+      if (bar < 0) {
+        if (!shown().key(k)) { bar = tab; paint(); }   // Haut sur la première rangée : l'onglet ouvert
         return true;
       }
-      if (!active) { if (k === 'enter') resumeProgram(); return true; }
-      if (k === 'left' || k === 'right' || k === 'enter') active.key(k);
+      if (k === 'left' && bar > 0) { bar--; paint(); }
+      else if (k === 'right' && bar < 2) { bar++; paint(); }
+      else if (k === 'down') { bar = -1; paint(); }
+      else if (k === 'enter') { if (bar === 2) resumeProgram(); else openTab(bar); }
       return true;
     },
-    suspend: function () {
-      held = true;
-      for (var i = 0; i < rows.length; i++) dropThumbs(rows[i]);
-    },
+    suspend: function () { held = true; shown().hold(); },
     resume: function () {
       held = false;
       tracker.listen(say);
       say(tracker.text());
       moveKept();
-      for (var i = 0; i < rows.length; i++) { rows[i].thumbs.resume(); rows[i].list.refresh(); rows[i].list.restore(); }
+      shown().wake();
     },
     // Retour : requêtes de lecture et suivi abandonnés ; une demande déjà envoyée suit son cours côté Art Frames.
     destroy: function () {
+      gone = true;
       tracker.destroy();
       mine.abort();
       found.abort();
       for (var k in reqs) if (reqs[k]) reqs[k]!.abort();
-      for (var i = 0; i < rows.length; i++) dropThumbs(rows[i]);
+      home.hold();
+      if (explorer) explorer.destroy();
     }
   };
 }

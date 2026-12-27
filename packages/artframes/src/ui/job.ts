@@ -27,6 +27,7 @@ var REASONS: { [r: string]: string } = {
   pending: 'Art Frames prépare encore les données de l’écran',
   'nothing-close': 'rien de nouveau n’est proche de cette œuvre pour l’instant',
   'no-catalogue': 'Explorer n’a encore aucune œuvre à proposer',
+  'no-image': 'le musée ne donne pas d’image utilisable de cette œuvre',
   'museum-failed': 'un musée n’a pas répondu, réessayer dans quelques minutes',
   backoff: 'la dernière mise à jour a échoué, nouvel essai dans quelques minutes',
   cancelled: 'la commande a été annulée',
@@ -55,6 +56,7 @@ export interface JobTexts {
   wait?: string;         // pendant la tâche (défaut : « Passage en mode Art : … »)
   refused?: string;      // remplace « Refusé : motif » (l'essentiel de la demande a déjà abouti)
   max?: number;          // relectures au plus
+  ended?: (j: Job) => void;   // la tâche est finie, quel que soit le résultat (avant qu'il soit dit)
 }
 
 export interface TrackerArg {
@@ -98,6 +100,8 @@ export function createTracker(arg: TrackerArg): Tracker {
           finish(err && err.reason === 'unknown-job' ? 'Résultat inconnu : Art Frames a oublié la demande' : 'Suivi impossible : ' + errorText(err!));
           return;
         }
+        if (j.state !== 'queued' && j.state !== 'running' && t.ended) t.ended(j);
+        if (j.state === 'kept') return finish('Dans Ma sélection : ' + t.what);
         if (j.state === 'shown') return finish((arg.artMode ? 'Sur la Frame maintenant : ' : 'S’affichera en mode Art : ') + t.what);
         if (j.state === 'refused') return finish(t.refused || 'Refusé : ' + reasonText(j));
         if (j.state === 'unconfirmed') return finish('Envoyé, mais la TV n’a pas confirmé le mode Art : ' + t.what);
