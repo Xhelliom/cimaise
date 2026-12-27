@@ -146,7 +146,7 @@ const skip = (s) => byClass(s.panel.el, 'plex-pl-skip')[0];
 const card = (s) => byClass(s.panel.el, 'plex-pl-card')[0];
 const on = (n) => n.classList.contains('on');
 // Bouton lecture / pause : une icône, plus de mot (▶ en pause, ❚❚ pendant la lecture).
-const lbl = (n) => n.textContent || (byClass(n, 'plex-ic-play').length ? '▶' : byClass(n, 'plex-ic-pause').length ? '❚❚' : '');
+const lbl = (n) => n.textContent || n.children.map((x) => x.textContent).filter(Boolean).join(' · ') || (byClass(n, 'plex-ic-play').length ? '▶' : byClass(n, 'plex-ic-pause').length ? '❚❚' : '');
 const ctls = (s) => byClass(s.panel.el, 'plex-pl-ctl').map(lbl);
 
 // ----- Épisode suivant dans la barre -----

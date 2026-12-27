@@ -132,3 +132,93 @@ Lire Plex sur le réseau local quand internet (et donc le DNS de plex.direct) es
   - [x] Un 401 ne déclenche pas le repli
   - [x] Aucun appel à plex.tv dans le chemin de repli
   - [x] Tests verts, app.js dans le budget
+
+## Phase 22 — Finitions lecteur Plex
+
+Barre de lecture lisible, sans chevauchement
+
+### Lot — Barre du lecteur (launched, one at a time)
+
+- **Lecteur Plex : le bouton lecture chevauche Audio et Sous-titres dans la barre** — done
+
+  Constaté sur la Frame (07/12) pendant la lecture d’un épisode : en remontant la barre du lecteur, le bouton lecture/pause chevauche les boutons audio et sous-titres. Cause probable : le bouton « Épisode suivant » ajouté à la liste des boutons (packages/plex/src/ui/player.ts, liste construite vers la ligne 212) élargit la rangée, et la mise en page (packages/plex/src/plex.css, règles .plex-player et de la barre) n’en tient pas compte (positions absolues ou largeur fixe).
+  
+  À faire : revoir la mise en page de la rangée de boutons pour qu’aucun ne se chevauche, avec et sans « Épisode suivant », avec les étiquettes longues (langue audio, état des sous-titres VO/VF de la barre). Scène 1920×1080 et vérification en 1280×720. Pas de flex gap (ES5/Tizen 5 : vérifier le support, sinon marges). Animations transform/opacity seulement. Capture de l’aperçu navigateur avant/après (épisode avec suivant, film) publiée en livrable.
+
+  - [x] Aucun chevauchement dans la barre, film et épisode avec « Épisode suivant »
+  - [x] Captures avant/après publiées
+  - [x] Tests verts
+
+## Phase 23 — Parcourir les œuvres
+
+Écran Art Frames : deux onglets, Chez moi et Explorer, une grille à filtres et une fiche avec Afficher, Garder et Plus comme celle-ci.
+
+### Lot — Parcourir 1. La fiche et Chez moi (launched, one at a time)
+
+- **Art Frames : la fiche d’une œuvre, un deuxième OK pour afficher** — done
+
+  Nouveau packages/artframes/src/ui/artwork.ts, ouvert depuis packages/artframes/src/ui/home.ts, et appels dans packages/artframes/src/api/client.ts et types.ts. Aujourd’hui OK sur une œuvre l’affiche aussitôt ; désormais OK ouvre sa fiche (5-fiche.png) : image à gauche, titre, artiste, année, musée, puis les boutons.
+  - « Afficher sur la Frame » a le focus à l’ouverture : POST /show et suivi de la tâche, comme aujourd’hui.
+  - « Garder dans Ma sélection » (POST /artworks/<id>/keep), pour une découverte seulement.
+  - « Plus comme celle-ci » (POST /radio, artMode vrai), avec le même suivi ; 409 too-little-known : dire le message rendu.
+  - « Ne plus montrer » (POST /artworks/<id>/hide), pour une découverte seulement.
+  Haut et Bas passent d’un bouton à l’autre, Gauche et Droite à l’œuvre précédente ou suivante de la liste d’origine, Retour revient à cette liste au même endroit. Sortir le suivi de tâche de home.ts pour que les deux écrans s’en servent.
+  year, museum et picture_url arrivent dans l’API avec le lot art-frames « AJ. L’API pour parcourir depuis la TV » : les lire s’ils sont là, sinon cacher la ligne et montrer la vignette. Un écran (Matin, Météo) s’affiche toujours au premier OK.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+  
+  Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
+
+  - [x] OK sur une œuvre ouvre la fiche sans rien changer sur la Frame ; un deuxième OK l’affiche
+  - [x] Garder et Ne plus montrer n’apparaissent que pour une découverte
+  - [x] Gauche et Droite changent d’œuvre, Retour rend la liste au même endroit
+  - [x] L’écran marche avec l’Art Frames actuel, sans year, museum ni picture_url
+- **Art Frames : l’écran « Chez moi », avec les rangées Playlists et Découvertes** — done
+  - after: Art Frames : la fiche d’une œuvre, un deuxième OK pour afficher
+
+  Refaire packages/artframes/src/ui/home.ts d’après 1-chez-moi.png. Quatre rangées qui défilent vers le bas : Ma sélection (avec le nombre s’il est connu), Playlists (GET /playlists : Découverte d’abord, puis les playlists), Découvertes (GET /artworks?kind=discovery, cachée si vide), Écrans. En tête, ce que montre la Frame, et la pastille « Revenir à l’automatique » (POST /resume). Si une radio est en cours (« radio » de GET /state), l’en-tête dit « Plus comme « … » » et jusqu’à quelle heure.
+  OK sur une œuvre ou une découverte ouvre la fiche. OK sur une playlist ouvre une fiche simple avec « Lancer sur la Frame » (POST /show avec playlist) ; ses œuvres viendront dans la carte suivante. Une playlist pas prête (ready faux) le dit et ne se lance pas. Garder fait passer l’œuvre dans Ma sélection, Ne plus montrer la retire, sans recharger l’écran.
+  Les onglets ne s’affichent pas encore : Explorer arrive au lot suivant, et un onglet vide n’a pas d’intérêt.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+  
+  Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
+
+  - [x] Les quatre rangées s’affichent, Découvertes seulement s’il y en a
+  - [x] Une playlist se lance sur la Frame depuis la télécommande
+  - [x] Garder et Ne plus montrer mettent les rangées à jour sans recharger
+  - [x] Une radio en cours se voit en tête, et « Revenir à l’automatique » l’arrête
+
+### Lot — Parcourir 2. Playlists ouvertes et Explorer (planned, one at a time)
+
+- **Art Frames : l’onglet Explorer et sa grille à filtres** — backlog
+  - after: Art Frames : ouvrir une playlist et voir ses œuvres
+
+  Demande l’API du lot art-frames « AJ. L’API pour parcourir depuis la TV » (GET /explorer, /explorer/works, /explorer/filters ; « work » dans POST /show, /explorer/keep et /radio). D’après 2-explorer.png, 3-filtre.png et 4-grille.png :
+  - deux onglets en haut, « Chez moi » et « Explorer », dans packages/artframes/src/ui/home.ts ; Explorer dans un nouveau packages/artframes/src/ui/explorer.ts, chargé seulement quand on l’ouvre ;
+  - quatre rangées : Thèmes, Genres, Musées, Époques, avec nombre et vignette ; OK ouvre la grille (packages/artframes/src/ui/grid.ts) déjà filtrée ;
+  - au-dessus de la grille, un bouton par autre filtre ; OK ouvre à droite la liste des valeurs avec leur nombre, « Toutes » ou « Tous » en premier ; un filtre actif est doré ;
+  - la fiche marche pour une œuvre d’Explorer : Afficher et Garder peuvent demander quelques secondes de téléchargement, le dire. Une œuvre déjà gardée ne propose plus Garder.
+  Écrire dans les tests manuels de la carte de tenir Bas dans une grande grille (Paysages) sur la vraie Frame : la fluidité s’y juge à l’œil, l’aperçu ne la montre pas.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+  
+  Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
+
+  - [ ] De l’accueil d’Explorer à une œuvre affichée sans rien taper
+  - [ ] Les filtres se cumulent et le nombre d’œuvres suit
+  - [ ] Afficher ne garde pas l’œuvre ; Garder la met dans Ma sélection
+  - [ ] Le nombre d’éléments à l’écran et de vignettes en mémoire reste borné dans une grille de plusieurs milliers d’œuvres
+  - [ ] Retour : fiche, grille au même endroit, Explorer, accueil
+- **Art Frames : ouvrir une playlist et voir ses œuvres** — backlog
+  - after: Art Frames : l’écran « Chez moi », avec les rangées Playlists et Découvertes
+
+  Demande l’API du lot art-frames « AJ. L’API pour parcourir depuis la TV » (GET /playlists/<id>/artworks). OK sur une playlist, depuis packages/artframes/src/ui/home.ts, ouvre une grille : nouveau packages/artframes/src/ui/grid.ts, même disposition que 4-grille.png, quatre œuvres par ligne. À la place des filtres, un bouton « Lancer sur la Frame », qui a le focus à l’ouverture. OK sur une œuvre ouvre sa fiche. Les pages suivantes se chargent en descendant. Écrire la grille pour qu’Explorer la réutilise à la carte suivante.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+  
+  Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
+
+  - [ ] Une playlist montre ses œuvres et se lance d’un bouton
+  - [ ] OK sur une œuvre ouvre la fiche, Retour rend la grille au même endroit
+  - [ ] Une longue playlist se charge page par page, et les vignettes lointaines sont libérées

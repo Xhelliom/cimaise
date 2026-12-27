@@ -4,7 +4,19 @@
   "show-needs-setup",
   "show-queue-full",
   "too-many-tries",
-  "setup"
+  "setup",
+  "artworks-aj",
+  "artworks-discovery",
+  "keep",
+  "hide",
+  "hide-on-screen",
+  "radio",
+  "radio-too-little-known",
+  "playlists",
+  "state-radio",
+  "state-playlist",
+  "show-empty-playlist",
+  "show-unknown-playlist"
  ],
  "ping": {
   "status": 200,
@@ -256,6 +268,238 @@
   "status": 401,
   "body": {
    "status": "setup"
+  }
+ },
+ "artworks-aj": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-irises",
+     "museum": "J. Paul Getty Museum",
+     "picture_url": "/api/v1/artworks/aj-irises/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+     "title": "Irises",
+     "year": "1889"
+    },
+    {
+     "artist": "Katsushika Hokusai",
+     "id": "aj-wave",
+     "museum": "The Metropolitan Museum of Art",
+     "picture_url": "/api/v1/artworks/aj-wave/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-wave/tile.jpg?v=0",
+     "title": "Under the Wave off Kanagawa",
+     "year": "c. 1830–32"
+    },
+    {
+     "artist": "",
+     "id": "aj-jardin",
+     "museum": null,
+     "picture_url": "/api/v1/artworks/aj-jardin/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-jardin/tile.jpg?v=0",
+     "title": "Le jardin",
+     "year": ""
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ "artworks-discovery": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Claude Monet",
+     "id": "aj-argenteuil",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-argenteuil/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-argenteuil/tile.jpg?v=0",
+     "title": "Snow Effect at Argenteuil",
+     "year": "1875"
+    },
+    {
+     "artist": "Harald Sohlberg",
+     "id": "aj-roros",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-roros/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-roros/tile.jpg?v=0",
+     "title": "Street in Røros in Winter",
+     "year": "1903"
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ "keep": {
+  "status": 200,
+  "body": {
+   "artwork": {
+    "artist": "Claude Monet",
+    "id": "aj-argenteuil",
+    "museum": "Wikimedia Commons",
+    "picture_url": "/api/v1/artworks/aj-argenteuil/picture.jpg?v=0",
+    "tile_url": "/api/v1/artworks/aj-argenteuil/tile.jpg?v=0",
+    "title": "Snow Effect at Argenteuil",
+    "year": "1875"
+   },
+   "status": "kept"
+  }
+ },
+ "hide": {
+  "status": 200,
+  "body": {
+   "status": "hidden"
+  }
+ },
+ "hide-on-screen": {
+  "status": 200,
+  "body": {
+   "jobs": [
+    {
+     "job": "7WePw6u5up_d",
+     "tv": "main"
+    }
+   ],
+   "status": "hidden"
+  }
+ },
+ "radio": {
+  "status": 202,
+  "body": {
+   "job": "7WePw6u5up_d"
+  }
+ },
+ "radio-too-little-known": {
+  "status": 409,
+  "body": {
+   "message": "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui ressemblent.",
+   "status": "too-little-known"
+  }
+ },
+ "playlists": {
+  "status": 200,
+  "body": {
+   "playlists": [
+    {
+     "id": "discovery",
+     "name": "Découverte",
+     "ready": true,
+     "on": false,
+     "tile_url": "/api/v1/artworks/aj-roros/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-noel",
+     "name": "Noel",
+     "ready": true,
+     "on": true,
+     "tile_url": "/api/v1/artworks/aj-jardin/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-fleurs",
+     "name": "fleurs",
+     "ready": true,
+     "on": false,
+     "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-hiver",
+     "name": "Hiver",
+     "ready": false,
+     "on": true,
+     "tile_url": null
+    }
+   ]
+  }
+ },
+ "state-radio": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "id": "aj-irises",
+    "title": "Irises",
+    "artist": "Vincent van Gogh",
+    "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+    "kind": "selection",
+    "reason": null
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T08:00:00+01:00",
+   "pause": {
+    "reason": "hold",
+    "until": "2026-12-27T18:00:00+01:00"
+   },
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   },
+   "playlist": null,
+   "radio": {
+    "name": "Plus comme « Irises »",
+    "until": "2026-12-27T18:00:00+01:00"
+   }
+  }
+ },
+ "state-playlist": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "id": "aj-irises",
+    "title": "Irises",
+    "artist": "Vincent van Gogh",
+    "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+    "kind": "selection",
+    "reason": null
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T08:00:00+01:00",
+   "pause": {
+    "reason": "hold",
+    "until": "2026-12-27T18:00:00+01:00"
+   },
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   },
+   "playlist": {
+    "id": "pl-fleurs",
+    "name": "fleurs"
+   },
+   "radio": null
+  }
+ },
+ "show-empty-playlist": {
+  "status": 409,
+  "body": {
+   "status": "empty-playlist"
+  }
+ },
+ "show-unknown-playlist": {
+  "status": 404,
+  "body": {
+   "status": "unknown-playlist"
   }
  }
 }

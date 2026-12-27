@@ -11,22 +11,32 @@ export interface ArtFramesConfig { url: string; token: string; }
 
 // config : adresse ou jeton absent ; unauthorized : 401 (jeton inconnu ou révoqué, ou Art Frames sans mot de passe : reason
 // « setup ») ; throttled : 429 too-many-tries ; busy : 429 queue-full ; invalid : 400 ; not-found : 404 (TV, œuvre, écran,
-// tâche) ; needs-setup : 409 (écran à régler sur sa page) ; http : autre code ; unreachable : réseau ou délai ; format : JSON illisible.
+// tâche) ; needs-setup : 409 (écran à régler sur sa page) ; empty-playlist : 409 (playlist sans œuvre prête) ; too-little-known : 409 de /radio, message d'Art Frames tel quel ; http : autre code ; unreachable : réseau ou délai ; format : JSON illisible.
 // reason : le champ status du corps JSON d'un refus (« unknown-artwork », « bad-hold »…), quand il existe.
 export interface ArtFramesError extends Error {
-  code: 'config' | 'unauthorized' | 'throttled' | 'busy' | 'invalid' | 'not-found' | 'needs-setup' | 'http' | 'unreachable' | 'format';
+  code: 'config' | 'unauthorized' | 'throttled' | 'busy' | 'invalid' | 'not-found' | 'needs-setup' | 'empty-playlist' | 'too-little-known' | 'http' | 'unreachable' | 'format';
   status?: number;
   reason?: string;
 }
 export type Callback<T> = (err: ArtFramesError | null, value?: T) => void;
 
 // Œuvre de « Ma sélection ». tileUrl : vignette 480×270 en adresse absolue ; elle exige l'en-tête Authorization (un <img src>
-// ne suffit pas). artist peut être vide.
-export interface Artwork { id: string; title: string; artist: string; tileUrl: string; }
+// ne suffit pas). artist peut être vide. year (texte du musée, « c. 1665 »), museum et pictureUrl (image entière, 1040×780 au
+// plus, même en-tête) viennent du lot art-frames « AJ » : vides avec un Art Frames plus ancien ou pour une image ajoutée à la main.
+// kind : discovery (proposée par Art Frames, à garder ou à écarter), selection (« Ma sélection ») ou vide (inconnu).
+export interface Artwork {
+  id: string; title: string; artist: string; tileUrl: string;
+  year: string; museum: string; pictureUrl: string; kind: 'selection' | 'discovery' | '';
+}
+export type ArtworkKind = 'selection' | 'discovery';
 export interface ArtworkPage { artworks: Artwork[]; nextCursor: string | null; }
 
 // Écran installé (Météo, Actualités…). ready faux : un réglage privé manque, à saisir sur sa page web.
 export interface Layout { id: string; name: string; ready: boolean; }
+
+// Playlist que /show sait lancer. « discovery » (Découverte) vient en tête et cherche une œuvre au lancement. ready faux : aucune œuvre
+// prête, /show répond empty-playlist. on : allumée dans l'affichage continu du foyer. tileUrl : vignette d'une de ses œuvres, ou vide.
+export interface Playlist { id: string; name: string; ready: boolean; on: boolean; tileUrl: string; }
 
 // pause.reason : hold, wake, blanked, screen-off, watching, standby, unknown, error. until : fin d'une pause « hold », sinon null.
 export interface Pause { reason: string; until: string | null; }
@@ -40,13 +50,20 @@ export interface TvState {
   artwork: Artwork | null;
   pause: Pause | null;
   artworkOfDay: Artwork | null;
+  radio: { name: string; until: string | null } | null;   // « Plus comme « … » » en cours ; until null : jusqu'à « resume »
+  playlist: { id: string; name: string } | null;          // playlist tenue sur cette TV, ou nommée par l'œuvre affichée
 }
 
 // Durée de l'affichage choisi : jusqu'au prochain changement (défaut, 4 h au plus), une heure, ou jusqu'à « reprendre ».
 export type Hold = 'next-change' | 'hour' | 'resumed';
-// Une œuvre OU un écran, jamais les deux. artMode : une TV allumée en mode TV (Cimaise affichée) passe en mode Art pour
+// Une œuvre, un écran OU une playlist, un seul des trois. artMode : une TV allumée en mode TV (Cimaise affichée) passe en mode Art pour
 // montrer le choix (AF4, branche « Basculer en mode Art » d'art-frames) ; un Art Frames plus ancien ignore le champ.
-export interface ShowRequest { tv?: string; artwork?: string; layout?: string; hold?: Hold; artMode?: boolean; }
+export interface ShowRequest { tv?: string; artwork?: string; layout?: string; playlist?: string; hold?: Hold; artMode?: boolean; }
+
+// Radio « Plus comme celle-ci » : des œuvres proches de celle-ci, l'une après l'autre.
+export interface RadioRequest { tv?: string; artwork: string; artMode?: boolean; }
+// Tâche lancée sur une TV par « Ne plus montrer » (l'œuvre y était affichée).
+export interface TvJob { tv: string; job: string; }
 
 // Suivi d'un « afficher » : queued, running, shown, refused (reason : watching, asleep, unknown, unpaired, changed…) ou,
 // avec artMode seulement, unconfirmed (la TV n'a pas répondu). artMode : switched, already, tv-mode, unconfirmed, ou null.

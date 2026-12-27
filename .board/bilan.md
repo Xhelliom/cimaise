@@ -1,19 +1,17 @@
-Issue : partiel
+Issue : codé
 
-**Fait** (code, tests verts : 905 sur 906, 1 ignoré ; `app.js` 48,74 Ko sur 100)
-- Adresses de secours mémorisées avec la session ; repli (URL https personnalisée, puis `http://<ip>:<port>`) sur erreur réseau seulement (pas 401/404), sans appel à plex.tv.
-- API, images, lecture directe, sous-titres et transcodage suivent la bascule ; « hors ligne (réseau local) » dans le diagnostic.
-- `assertPlexDirect` n'admet en plus que ces deux adresses mémorisées ; origine http déclarée dans le paquet (jamais `*`).
-- Contre le vrai serveur, depuis le PC, plex.direct simulé injoignable : bibliothèques par l'URL personnalisée ; puis, elle aussi coupée, accueil, affiche et début de film en http.
+**Fait** (types, build, ES5, CSS et tests verts : 928 réussis, 1 ignoré)
+- Quatre rangées qui défilent vers le bas : Ma sélection, Playlists, Découvertes (cachée si vide), Écrans. Pas d'onglets.
+- OK sur une playlist ouvre sa fiche ; « Lancer sur la Frame » l'envoie et suit le résultat. Pas prête : la fiche le dit, sans bouton.
+- Garder met l'œuvre en tête de Ma sélection (au retour de la fiche), Ne plus montrer la retire. Aucune liste n'est relue.
+- Radio en cours : « Plus comme « … » » et l'heure de fin en tête ; « Revenir à l'automatique » l'arrête.
+- Maquette de l'API complétée : elle retient ce qu'on lui demande. Tests complétés, captures 1920 × 1080 sur la carte, recette écrite ; recette de la carte « choisir une œuvre ou un écran » mise à jour.
+
+**Écarts avec la maquette, faute de donnée dans l'API**
+- Le nombre d'œuvres de Ma sélection ne s'affiche qu'une fois la dernière page lue (tout de suite jusqu'à 24 œuvres).
+- Pas de « 5 œuvres » sous une playlist : `/playlists` ne donne pas de nombre.
 
 **Pas fait**
-- Essai sur la Frame (DNS coupé, accueil et lecture AVPlay) : rien n'a été installé sur la TV. C'est la recette.
-- Si la Frame accepte l'URL personnalisée pour l'API mais qu'AVPlay la refuse, la lecture ne retombe pas sur le http.
-- La lecture n'est vérifiée que par un téléchargement partiel du fichier (pas de ffmpeg sur ce poste).
-- L'acceptation du jeton en http n'est pas prouvée : le serveur répond 200 à ce PC même sans jeton ou avec un jeton faux.
-
-**À savoir**
-- Après installation, ouvrir Plex **une fois avec internet** : la session actuelle n'a pas d'adresses de secours, elles sont alors demandées à plex.tv (une fois).
-- Plex › Réseau : « Connexions sécurisées » sur « Préférées » (pour le dernier recours en http).
-- Facultatif : ajouter `PLEX_CUSTOM_URL=https://…` à `.local/plex.env` avant d'empaqueter, pour déclarer son origine.
-- Le jeton passe en clair sur le LAN pendant le repli http ; limites détaillées dans `docs/decisions.md`.
+- Rien n'a été essayé sur la Frame ni contre un vrai Art Frames. Playlists, radio et refus de la maquette sont écrits d'après `docs/api.md`, pas enregistrés.
+- L'œuvre du jour n'est plus en tête : elle n'est pas dans la maquette validée.
+- Pas de commit : les changements sont dans le worktree.

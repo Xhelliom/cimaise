@@ -69,12 +69,18 @@ test('état : GET /api/v1/state?tv=main, en-tête Bearer, vignettes en adresse a
   assert.equal(req.body, undefined);
   assert.ok(req.timeoutMs > 0);
   const art = FX.state.body.artwork;
+  const more = { year: '', museum: '', pictureUrl: '', kind: '' };   // Art Frames sans ces champs : vides, jamais undefined
   assert.deepEqual(s, {
     tv: { id: 'main', name: 'Frame 1' }, power: 'on', artMode: true, checkedAt: '2026-12-05T08:00:00+01:00',
     screen: { id: 'artwork', name: 'Artwork' },
-    artwork: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url },
-    pause: null, artworkOfDay: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url }
+    artwork: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url, ...more },
+    pause: null, artworkOfDay: { id: art.id, title: 'Blue', artist: '', tileUrl: 'http://af.example.test:8765' + art.tile_url, ...more },
+    radio: null, playlist: null
   });
+  const [, rd] = await sync((cb) => api.getState(one('state-radio'), CFG, 'main', cb));
+  assert.deepEqual([rd.radio, rd.playlist, rd.artwork.kind], [FX['state-radio'].body.radio, null, 'selection']);
+  const [, pl] = await sync((cb) => api.getState(one('state-playlist'), CFG, 'main', cb));
+  assert.deepEqual([pl.radio, pl.playlist], [null, { id: 'pl-fleurs', name: 'fleurs' }]);
 });
 
 test('état : pause « hold » avec échéance, veille sans échéance ; tv vide → main', async () => {
@@ -89,18 +95,64 @@ test('état : pause « hold » avec échéance, veille sans échéance ; tv vide
 
 test('œuvres : GET /api/v1/artworks, curseur encodé, dernière page → nextCursor null', async () => {
   const http = one('artworks');
-  const [err, p] = await sync((cb) => api.listArtworks(http, CFG, null, cb));
+  const [err, p] = await sync((cb) => api.listArtworks(http, CFG, 'selection', null, cb));
   assert.equal(err, null);
   assert.equal(http.calls[0].url, 'http://af.example.test:8765/api/v1/artworks');
   assert.equal(p.nextCursor, null);
   assert.deepEqual(p.artworks.map((a) => a.title), ['Blue', 'Red']);
   assert.ok(p.artworks.every((a) => a.tileUrl.startsWith('http://af.example.test:8765/api/v1/artworks/') && /tile\.jpg\?v=0$/.test(a.tileUrl)));
   const h2 = fakeHttp([[/./, { status: 200, body: JSON.stringify({ artworks: [], next_cursor: 'a b/c' }) }]]);
-  const [, p2] = await sync((cb) => api.listArtworks(h2, CFG, 'x+y=', cb));
+  const [, p2] = await sync((cb) => api.listArtworks(h2, CFG, 'selection', 'x+y=', cb));
   assert.equal(h2.calls[0].url, 'http://af.example.test:8765/api/v1/artworks?cursor=x%2By%3D');
   assert.equal(p2.nextCursor, 'a b/c');
-  const [e3] = await sync((cb) => api.listArtworks(one('artworks-bad-cursor'), CFG, 'nope', cb));
+  const [e3] = await sync((cb) => api.listArtworks(one('artworks-bad-cursor'), CFG, 'selection', 'nope', cb));
   assert.deepEqual([e3.code, e3.status, e3.reason], ['invalid', 400, 'bad-cursor']);
+});
+
+test('œuvres : year, museum et picture_url lus s’ils sont là ; kind de l’œuvre, sinon « selection » pour cette liste', async () => {
+  const [, old] = await sync((cb) => api.listArtworks(one('artworks'), CFG, 'selection', null, cb));
+  assert.deepEqual(old.artworks.map((a) => [a.year, a.museum, a.pictureUrl, a.kind]), [['', '', '', 'selection'], ['', '', '', 'selection']]);
+  const body = structuredClone(FX['artworks-aj'].body);
+  body.artworks[0].kind = 'discovery';
+  const [, p] = await sync((cb) => api.listArtworks(fakeHttp([[/./, { status: 200, body: JSON.stringify(body) }]]), CFG, 'selection', null, cb));
+  assert.deepEqual([p.artworks[0].year, p.artworks[0].museum, p.artworks[0].kind], ['1889', 'J. Paul Getty Museum', 'discovery']);
+  assert.equal(p.artworks[0].pictureUrl, 'http://af.example.test:8765/api/v1/artworks/aj-irises/picture.jpg?v=0');
+  assert.deepEqual([p.artworks[2].year, p.artworks[2].museum], ['', ''], 'museum null : vide');
+});
+
+test('découvertes et playlists : routes, kind, ready et vignette', async () => {
+  const h = one('artworks-discovery');
+  const [, d] = await sync((cb) => api.listArtworks(h, CFG, 'discovery', null, cb));
+  assert.equal(h.calls[0].url, 'http://af.example.test:8765/api/v1/artworks?kind=discovery');
+  assert.ok(d.artworks.every((a) => a.kind === 'discovery'));
+  const h2 = one('artworks-discovery');
+  await sync((cb) => api.listArtworks(h2, CFG, 'discovery', 'c', cb));
+  assert.match(h2.calls[0].url, /\/artworks\?kind=discovery&cursor=c$/);
+  const l = one('playlists');
+  const [err, ps] = await sync((cb) => api.listPlaylists(l, CFG, cb));
+  assert.equal(err, null);
+  assert.equal(l.calls[0].url, 'http://af.example.test:8765/api/v1/playlists');
+  assert.deepEqual(ps.map((p) => [p.id, p.ready, p.on]), [['discovery', true, false], ['pl-noel', true, true], ['pl-fleurs', true, false], ['pl-hiver', false, true]]);
+  assert.deepEqual([ps[2].tileUrl, ps[3].tileUrl], ['http://af.example.test:8765/api/v1/artworks/aj-irises/tile.jpg?v=0', '']);
+  const s = one('show');
+  await sync((cb) => api.show(s, CFG, { playlist: 'pl-fleurs' }, cb));
+  assert.deepEqual(JSON.parse(s.calls[0].body), { tv: 'main', playlist: 'pl-fleurs' });
+});
+
+test('garder, ne plus montrer, radio : routes, corps, tâches rendues ; 409 too-little-known rend le message d’Art Frames', async () => {
+  const k = one('keep');
+  assert.equal((await sync((cb) => api.keepArtwork(k, CFG, 'a b', cb)))[0], null);
+  assert.deepEqual([k.calls[0].method, k.calls[0].url, k.calls[0].body], ['POST', 'http://af.example.test:8765/api/v1/artworks/a%20b/keep', undefined]);
+  const h = one('hide');
+  assert.deepEqual((await sync((cb) => api.hideArtwork(h, CFG, 'x', cb)))[1], []);
+  assert.deepEqual([h.calls[0].method, h.calls[0].url], ['POST', 'http://af.example.test:8765/api/v1/artworks/x/hide']);
+  assert.deepEqual((await sync((cb) => api.hideArtwork(one('hide-on-screen'), CFG, 'x', cb)))[1], [{ tv: 'main', job: '7WePw6u5up_d' }]);
+  const r = one('radio');
+  assert.equal((await sync((cb) => api.startRadio(r, CFG, { artwork: 'x', artMode: true }, cb)))[1], '7WePw6u5up_d');
+  assert.equal(r.calls[0].url, 'http://af.example.test:8765/api/v1/radio');
+  assert.deepEqual(JSON.parse(r.calls[0].body), { tv: 'main', artwork: 'x', artMode: true });
+  const [e] = await sync((cb) => api.startRadio(one('radio-too-little-known'), CFG, { artwork: 'x' }, cb));
+  assert.deepEqual([e.code, e.message], ['too-little-known', FX['radio-too-little-known'].body.message]);
 });
 
 test('écrans : GET /api/v1/layouts, ready conservé', async () => {
@@ -133,8 +185,8 @@ test('afficher : POST /api/v1/show en JSON (œuvre ou écran, hold), 202 → ide
   assert.deepEqual(JSON.parse(h3.calls[0].body), { tv: 'main', artwork: id, artMode: true }, 'bascule en mode Art (AF4)');
 });
 
-test('afficher : ni œuvre ni écran, ou les deux → refusé sans requête', async () => {
-  for (const req of [{}, { artwork: 'a', layout: 'b' }]) {
+test('afficher : rien, ou plusieurs choix → refusé sans requête', async () => {
+  for (const req of [{}, { artwork: 'a', layout: 'b' }, { artwork: 'a', playlist: 'p' }]) {
     const http = one('show');
     const [err] = await sync((cb) => api.show(http, CFG, req, cb));
     assert.equal(err.code, 'invalid');
@@ -146,7 +198,8 @@ test('afficher : refus enregistrés ramenés à un code lisible', async () => {
   const cases = [
     ['show-bad-request', 'invalid', 'bad-request'], ['show-bad-hold', 'invalid', 'bad-hold'],
     ['show-unknown-artwork', 'not-found', 'unknown-artwork'], ['show-needs-setup', 'needs-setup', 'needs-setup'],
-    ['show-queue-full', 'busy', 'queue-full'], ['state-unknown-tv', 'not-found', 'unknown-tv']
+    ['show-queue-full', 'busy', 'queue-full'], ['show-empty-playlist', 'empty-playlist', 'empty-playlist'],
+    ['show-unknown-playlist', 'not-found', 'unknown-playlist'], ['state-unknown-tv', 'not-found', 'unknown-tv']
   ];
   for (const [name, code, reason] of cases) {
     const [err] = await sync((cb) => api.show(one(name), CFG, { artwork: 'x' }, cb));
@@ -222,7 +275,7 @@ test('le jeton n’apparaît dans aucun message d’erreur ni dans la console', 
   try {
     const names = Object.keys(FX).filter((k) => !k.startsWith('_') && FX[k].status >= 400);
     for (const n of names) for (const call of [
-      (h, cb) => api.getState(h, CFG, 'main', cb), (h, cb) => api.listArtworks(h, CFG, null, cb), (h, cb) => api.listLayouts(h, CFG, cb),
+      (h, cb) => api.getState(h, CFG, 'main', cb), (h, cb) => api.listArtworks(h, CFG, 'selection', null, cb), (h, cb) => api.listLayouts(h, CFG, cb),
       (h, cb) => api.show(h, CFG, { artwork: 'x' }, cb), (h, cb) => api.resume(h, CFG, 'main', cb), (h, cb) => api.getJob(h, CFG, 'j', cb),
       (h, cb) => api.testConnection(h, CFG, cb)
     ]) errs.push((await sync((cb) => call(one(n), cb)))[0]);
@@ -250,7 +303,7 @@ test('adresse et jeton : Réglages d’abord, sinon le paquet ; « / » final re
 });
 
 test('maquette de l’aperçu : mêmes réponses enregistrées, jeton de maquette exigé, show puis tâche affichée', async () => {
-  const { artframesMock } = await import('../scripts/dev/server.mjs');
+  const artframesMock = (await import('../scripts/dev/server.mjs')).createArtframesMock();
   const A = 'Bearer maquette-apercu';
   assert.deepEqual(artframesMock('GET', '/__artframes/api/v1/state', 'Bearer autre'), [401, { status: 'signed-out' }]);
   assert.deepEqual(artframesMock('GET', '/__artframes/api/v1/state?tv=main', A), [200, FX.state.body]);
@@ -262,12 +315,32 @@ test('maquette de l’aperçu : mêmes réponses enregistrées, jeton de maquett
   assert.equal(artframesMock('POST', '/__artframes/api/v1/show', A, '{"artwork":"x","layout":"y"}')[0], 400);
   const [ts, , tt] = artframesMock('GET', FX.artworks.body.artworks[0].tile_url.replace(/^/, '/__artframes').split('?')[0], A);
   assert.deepEqual([ts, tt], [200, 'image/svg+xml']);
+  // Lot « AJ » : image entière, découvertes, garder, ne plus montrer, radio.
+  const call = (m, p, b) => artframesMock(m, '/__artframes' + p, A, b);
+  assert.equal(call('GET', '/api/v1/artworks/aj-irises/picture.jpg?v=0')[2], 'image/svg+xml');
+  assert.equal(call('GET', `/api/v1/artworks/${id}/picture.jpg`)[0], 404, 'œuvre d’aujourd’hui : pas d’image entière');
+  assert.deepEqual(call('GET', '/api/v1/artworks?kind=discovery')[1], FX['artworks-discovery'].body);
+  assert.equal(call('POST', '/api/v1/artworks/aj-argenteuil/keep')[1].status, 'kept');
+  assert.equal(call('GET', '/api/v1/artworks')[1].artworks[0].id, 'aj-argenteuil', 'gardée : en tête de Ma sélection');
+  assert.equal(call('POST', '/api/v1/artworks/aj-argenteuil/hide')[0], 404, 'gardée : plus une découverte');
+  assert.equal(call('POST', '/api/v1/artworks/aj-roros/hide')[1].status, 'hidden');
+  assert.deepEqual(call('GET', '/api/v1/artworks?kind=discovery')[1].artworks, []);
+  assert.equal(call('POST', '/api/v1/artworks/aj-irises/hide')[0], 404, 'seulement une découverte');
+  assert.equal(call('POST', '/api/v1/radio', '{"artwork":"aj-irises"}')[0], 202);
+  const state = () => call('GET', '/api/v1/state')[1];
+  assert.equal(state().radio.name, 'Plus comme « Irises »');
+  assert.equal(call('POST', '/api/v1/show', '{"playlist":"pl-fleurs"}')[0], 202);
+  assert.deepEqual([state().radio, state().playlist.id], [null, 'pl-fleurs']);
+  assert.deepEqual(call('POST', '/api/v1/show', '{"playlist":"pl-hiver"}'), [409, FX['show-empty-playlist'].body]);
+  assert.equal(call('POST', '/api/v1/resume', '{}')[0], 200);
+  assert.deepEqual(state(), FX.state.body, 'automatique');
+  assert.equal(call('POST', '/api/v1/radio', JSON.stringify({ artwork: id }))[0], 409);
   // Le client tourne contre la maquette (transport branché sur artframesMock).
   const http = (req, cb) => { const [st, body] = artframesMock(req.method, req.url.replace('http://apercu', ''), req.headers.Authorization, req.body); setImmediate(() => cb(null, { status: st, body: JSON.stringify(body) })); return { abort() {} }; };
   const cfg = { url: 'http://apercu/__artframes', token: 'maquette-apercu' };
-  const [e1, l] = await sync((cb) => api.listArtworks(http, cfg, null, cb));
+  const [e1, l] = await sync((cb) => api.listArtworks(http, cfg, 'selection', null, cb));
   assert.equal(e1, null);
-  assert.equal(l.artworks[0].tileUrl, 'http://apercu/__artframes' + FX.artworks.body.artworks[0].tile_url);
+  assert.equal(l.artworks[1].tileUrl, 'http://apercu/__artframes' + FX.artworks.body.artworks[0].tile_url);
   const [e2] = await sync((cb) => api.resume(http, cfg, 'main', cb));
   assert.equal(e2, null);
 });

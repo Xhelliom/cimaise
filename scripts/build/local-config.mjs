@@ -31,7 +31,8 @@ function readEnv(file, keys) {
 const env = readEnv(envFile, ['HA_URL', 'HA_TOKEN']);
 const ov = readEnv(ovEnvFile, ['OVERSEERR_URL', 'OVERSEERR_API_KEY']);
 const us = readEnv(usEnvFile, ['UNSPLASH_ACCESS_KEY']);
-const af = readEnv(afEnvFile, ['ARTFRAMES_URL', 'ARTFRAMES_TOKEN']);
+// ARTFRAMES_TOKEN facultatif : sans lui, seule l'origine est déclarée (le jeton arrive par « Depuis le téléphone »).
+const af = readEnv(afEnvFile, ['ARTFRAMES_URL']);
 const rl = readEnv(rlEnvFile, ['RELAIS_URL']);
 let rlOrigin = null;
 if (rl) {
@@ -59,7 +60,7 @@ if (ov) code += `window.__cimaiseOverseerr={url:${JSON.stringify(ov.OVERSEERR_UR
 // Unsplash : clé d'accès en mémoire seulement, comme Overseerr.
 if (us) code += `window.__cimaiseUnsplash={key:${JSON.stringify(us.UNSPLASH_ACCESS_KEY)}};\n`;
 // Art Frames : en mémoire seulement, comme Overseerr ; la saisie des Réglages (cimaise.v1) reste prioritaire.
-if (af) code += `window.__cimaiseArtFrames={url:${JSON.stringify(af.ARTFRAMES_URL)},token:${JSON.stringify(af.ARTFRAMES_TOKEN)}};\n`;
+if (af && af.ARTFRAMES_TOKEN) code += `window.__cimaiseArtFrames={url:${JSON.stringify(af.ARTFRAMES_URL)},token:${JSON.stringify(af.ARTFRAMES_TOKEN)}};\n`;
 // Relais : adresse non secrète, dans cimaise.v1 comme une saisie (vide seulement : un réglage existant reste prioritaire).
 if (rl) code += `try{var k='cimaise.v1',d=JSON.parse(localStorage.getItem(k)||'null')||{version:2,prefs:{}};d.prefs=d.prefs||{};if(!d.prefs.relaisUrl)d.prefs.relaisUrl=${JSON.stringify(rl.RELAIS_URL)};localStorage.setItem(k,JSON.stringify(d));}catch(e){}\n`;
 if (code) {
@@ -76,7 +77,8 @@ if (ov) {
 }
 // http://images… : repli quand la TV refuse le certificat de https://images.unsplash.com (Frame 2019, relevé le 10/11/2026).
 if (af) {
-  try { origins.push(new URL(af.ARTFRAMES_URL).origin); } catch { console.error('local-config : ARTFRAMES_URL illisible'); process.exit(1); }
+  // http et https du même hôte : l'adresse saisie depuis le téléphone peut prendre l'un ou l'autre.
+  try { const a = new URL(af.ARTFRAMES_URL); origins.push('http://' + a.host, 'https://' + a.host); } catch { console.error('local-config : ARTFRAMES_URL illisible'); process.exit(1); }
 }
 if (rlOrigin) origins.push(rlOrigin);
 if (pxOrigin) origins.push(pxOrigin);
@@ -88,4 +90,4 @@ if (origins.length && existsSync(cfg)) {
   if (!xml.includes('</widget>')) { console.error('local-config : </widget> introuvable dans config.xml'); process.exit(1); }
   writeFileSync(cfg, xml.replace('</widget>', origins.map((o) => `  <access origin="${o}" subdomains="false"/>\n`).join('') + '</widget>'));
 }
-console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? ' Art Frames configuré (origine déclarée)' : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + (pxOrigin || pxCustom ? ' Plex en réseau local (origine déclarée)' : '') + ' dans la copie empaquetée');
+console.log('local-config :' + (env ? ' Home Assistant pré-rempli' : '') + (ov ? ' Overseerr configuré (origine déclarée)' : '') + (us ? ' Unsplash configuré (origines déclarées)' : '') + (af ? (af.ARTFRAMES_TOKEN ? ' Art Frames configuré (origine déclarée)' : ' Art Frames : origine déclarée, jeton à saisir') : '') + (rl ? ' relais pré-rempli (origine déclarée)' : '') + (pxOrigin || pxCustom ? ' Plex en réseau local (origine déclarée)' : '') + ' dans la copie empaquetée');

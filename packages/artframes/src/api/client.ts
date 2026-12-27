@@ -1,4 +1,4 @@
-import { Abortable, ArtFramesConfig, ArtFramesError, Artwork, ArtworkPage, Callback, Http, Job, Layout, ShowRequest, TvState } from './types';
+import { Abortable, ArtFramesConfig, ArtFramesError, Artwork, ArtworkKind, ArtworkPage, Callback, Http, Job, Layout, Playlist, RadioRequest, ShowRequest, TvJob, TvState } from './types';
 
 // Client de l'API JSON d'Art Frames (/api/v1) : rappels à la Node, ni Promise ni fetch (Tizen 5, ES5).
 // Contrat : docs/api.md du dépôt art-frames (branche du lot « API de pilotage »).
@@ -17,12 +17,14 @@ function fail(code: ArtFramesError['code'], msg: string, status?: number, reason
 function str(v: any): string { return typeof v === 'string' ? v : ''; }
 
 // Code d'un refus, d'après le code HTTP et le status du corps JSON ({"status": "unknown-tv"}).
-function refusal(s: number, reason: string): ArtFramesError {
+function refusal(s: number, reason: string, message: string): ArtFramesError {
   if (s === 401) return fail('unauthorized', reason === 'setup' ? 'Art Frames n’a pas encore de mot de passe' : 'jeton refusé', s, reason);
   if (s === 429) return reason === 'queue-full' ? fail('busy', 'trop de commandes en attente pour cette TV', s, reason) : fail('throttled', 'trop d’essais, réessayer plus tard', s, reason);
   if (s === 400) return fail('invalid', 'requête refusée' + (reason ? ' (' + reason + ')' : ''), s, reason);
   if (s === 404) return fail('not-found', reason === 'unknown-tv' ? 'TV inconnue' : reason === 'unknown-artwork' ? 'œuvre introuvable' :
-    reason === 'unknown-layout' ? 'écran introuvable' : reason === 'unknown-job' ? 'commande oubliée par Art Frames' : 'introuvable', s, reason);
+    reason === 'unknown-layout' ? 'écran introuvable' : reason === 'unknown-playlist' ? 'playlist introuvable' : reason === 'unknown-job' ? 'commande oubliée par Art Frames' : 'introuvable', s, reason);
+  if (s === 409 && reason === 'too-little-known') return fail('too-little-known', message || 'Œuvre trop peu connue pour en trouver de proches', s, reason);
+  if (s === 409 && reason === 'empty-playlist') return fail('empty-playlist', 'la playlist n’a aucune œuvre prête', s, reason);
   if (s === 409) return fail('needs-setup', 'écran à régler sur sa page Art Frames', s, reason);
   return fail('http', 'HTTP ' + s + (reason ? ' (' + reason + ')' : ''), s, reason);
 }
@@ -38,7 +40,7 @@ function call(http: Http, cfg: ArtFramesConfig | null, method: string, path: str
     var s = res.status, data: any = null, ok = true;
     if (s === 0) return cb(fail('unreachable', 'Art Frames injoignable'));
     try { data = JSON.parse(res.body); } catch (e) { ok = false; }
-    if (s < 200 || s >= 300) return cb(refusal(s, ok && data ? str(data.status) : ''));
+    if (s < 200 || s >= 300) return cb(refusal(s, ok && data ? str(data.status) : '', ok && data ? str(data.message) : ''));
     if (!ok || !data || typeof data !== 'object') return cb(fail('format', 'réponse illisible : est-ce bien Art Frames ?'));
     cb(null, data);
   });
@@ -49,9 +51,14 @@ export function absoluteUrl(cfg: ArtFramesConfig, rel: string): string {
   return /^https?:\/\//i.test(rel) ? rel : cfg.url + (rel.charAt(0) === '/' ? '' : '/') + rel;
 }
 
-function toArtwork(cfg: ArtFramesConfig, a: any): Artwork | null {
+// kind : celui de l'œuvre, sinon celui de la liste demandée.
+function toArtwork(cfg: ArtFramesConfig, a: any, kind: Artwork['kind']): Artwork | null {
   if (!a || typeof a.id !== 'string' || !a.id) return null;
-  return { id: a.id, title: str(a.title), artist: str(a.artist), tileUrl: a.tile_url ? absoluteUrl(cfg, str(a.tile_url)) : '' };
+  return {
+    id: a.id, title: str(a.title), artist: str(a.artist), tileUrl: str(a.tile_url) ? absoluteUrl(cfg, a.tile_url) : '',
+    year: str(a.year), museum: str(a.museum), pictureUrl: str(a.picture_url) ? absoluteUrl(cfg, a.picture_url) : '',
+    kind: a.kind === 'discovery' || a.kind === 'selection' ? a.kind : kind
+  };
 }
 
 function toNamed(v: any): { id: string; name: string } | null {
@@ -64,28 +71,49 @@ export function getState(http: Http, cfg: ArtFramesConfig | null, tv: string, cb
     if (err) return cb(err);
     var t = toNamed(j.tv);
     if (!t) return cb(fail('format', 'état illisible'));
-    var p = j.pause;
+    var p = j.pause, r = j.radio;
     cb(null, {
       tv: t,
       power: j.power === 'on' || j.power === 'standby' ? j.power : null,
       artMode: typeof j.art_mode === 'boolean' ? j.art_mode : null,
       checkedAt: typeof j.checked_at === 'string' ? j.checked_at : null,
       screen: toNamed(j.screen),
-      artwork: toArtwork(cfg!, j.artwork),
+      artwork: toArtwork(cfg!, j.artwork, ''),
       pause: p && typeof p.reason === 'string' ? { reason: p.reason, until: typeof p.until === 'string' ? p.until : null } : null,
-      artworkOfDay: toArtwork(cfg!, j.artwork_of_day)
+      artworkOfDay: toArtwork(cfg!, j.artwork_of_day, ''),
+      radio: r && typeof r === 'object' ? { name: str(r.name), until: typeof r.until === 'string' ? r.until : null } : null,
+      playlist: toNamed(j.playlist)
     });
   });
 }
 
-// GET /artworks?cursor= : « Ma sélection », la plus récente d'abord, 24 par page. cursor null : première page.
-export function listArtworks(http: Http, cfg: ArtFramesConfig | null, cursor: string | null, cb: Callback<ArtworkPage>): Abortable {
-  return call(http, cfg, 'GET', '/artworks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), undefined, function (err, j) {
+// GET /artworks?kind=&cursor= : « Ma sélection » ou les découvertes, la plus récente d'abord, 24 par page. cursor null : première
+// page. Un curseur dont l'œuvre a disparu (gardée, supprimée) est refusé (bad-cursor) : reprendre à la première page.
+export function listArtworks(http: Http, cfg: ArtFramesConfig | null, kind: ArtworkKind, cursor: string | null, cb: Callback<ArtworkPage>): Abortable {
+  var q = (kind === 'discovery' ? '&kind=discovery' : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+  return call(http, cfg, 'GET', '/artworks' + (q ? '?' + q.slice(1) : ''), undefined, function (err, j) {
     if (err) return cb(err);
     if (!(j.artworks instanceof Array)) return cb(fail('format', 'liste d’œuvres illisible'));
     var out: Artwork[] = [];
-    for (var i = 0; i < j.artworks.length; i++) { var a = toArtwork(cfg!, j.artworks[i]); if (a) out.push(a); }
+    for (var i = 0; i < j.artworks.length; i++) { var a = toArtwork(cfg!, j.artworks[i], kind); if (a) out.push(a); }
     cb(null, { artworks: out, nextCursor: typeof j.next_cursor === 'string' && j.next_cursor ? j.next_cursor : null });
+  });
+}
+
+// GET /playlists : Découverte d'abord, puis celles du foyer. « Ma sélection » n'y est pas.
+export function listPlaylists(http: Http, cfg: ArtFramesConfig | null, cb: Callback<Playlist[]>): Abortable {
+  return call(http, cfg, 'GET', '/playlists', undefined, function (err, j) {
+    if (err) return cb(err);
+    if (!(j.playlists instanceof Array)) return cb(fail('format', 'liste de playlists illisible'));
+    var out: Playlist[] = [];
+    for (var i = 0; i < j.playlists.length; i++) {
+      var p = j.playlists[i];
+      if (p && typeof p.id === 'string' && p.id) out.push({
+        id: p.id, name: str(p.name) || p.id, ready: p.ready !== false, on: p.on === true,
+        tileUrl: str(p.tile_url) ? absoluteUrl(cfg!, p.tile_url) : ''
+      });
+    }
+    cb(null, out);
   });
 }
 
@@ -103,18 +131,46 @@ export function listLayouts(http: Http, cfg: ArtFramesConfig | null, cb: Callbac
   });
 }
 
-// POST /show : une œuvre ou un écran, tout de suite, puis tenu (hold). Rend l'identifiant de la tâche (202), à suivre par getJob.
+// POST /show : une œuvre, un écran ou une playlist, tout de suite, puis tenu (hold). Rend l'identifiant de la tâche (202), à suivre par getJob.
 // Ne réveille jamais la TV et ne quitte pas un programme : en mode TV, la tâche finit « refused » (watching).
 export function show(http: Http, cfg: ArtFramesConfig | null, req: ShowRequest, cb: Callback<string>): Abortable {
-  if (!req || !req.artwork === !req.layout) { cb(fail('invalid', 'une œuvre ou un écran, pas les deux')); return NOOP; }
+  if (!req || (req.artwork ? 1 : 0) + (req.layout ? 1 : 0) + (req.playlist ? 1 : 0) !== 1) { cb(fail('invalid', 'une œuvre, un écran ou une playlist, un seul')); return NOOP; }
   var body: any = { tv: req.tv || 'main' };
-  if (req.artwork) body.artwork = req.artwork; else body.layout = req.layout;
+  if (req.artwork) body.artwork = req.artwork; else if (req.layout) body.layout = req.layout; else body.playlist = req.playlist;
   if (req.hold) body.hold = req.hold;
   if (req.artMode) body.artMode = true;
-  return call(http, cfg, 'POST', '/show', body, function (err, j) {
+  return command(http, cfg, '/show', body, cb);
+}
+
+// Demande qui rend une tâche (202 {"job"}).
+function command(http: Http, cfg: ArtFramesConfig | null, path: string, body: any, cb: Callback<string>): Abortable {
+  return call(http, cfg, 'POST', path, body, function (err, j) {
     if (err) return cb(err);
     if (typeof j.job !== 'string' || !j.job) return cb(fail('format', 'tâche illisible'));
     cb(null, j.job);
+  });
+}
+
+// POST /radio : « Plus comme celle-ci ». Rend la tâche ; elle cherche une première œuvre avant de l'afficher (plus longue que
+// /show). 409 too-little-known : le message rendu, dans la langue du foyer.
+export function startRadio(http: Http, cfg: ArtFramesConfig | null, req: RadioRequest, cb: Callback<string>): Abortable {
+  var body: any = { tv: req.tv || 'main', artwork: req.artwork };
+  if (req.artMode) body.artMode = true;
+  return command(http, cfg, '/radio', body, cb);
+}
+
+// POST /artworks/<id>/keep : une découverte passe dans « Ma sélection ». N'envoie rien à la TV ; répétable sans effet.
+export function keepArtwork(http: Http, cfg: ArtFramesConfig | null, id: string, cb: Callback<void>): Abortable {
+  return call(http, cfg, 'POST', '/artworks/' + encodeURIComponent(id) + '/keep', undefined, function (err) { err ? cb(err) : cb(null); });
+}
+
+// POST /artworks/<id>/hide : une découverte supprimée pour de bon. Les TV qui la montraient en changent : une tâche pour chacune.
+export function hideArtwork(http: Http, cfg: ArtFramesConfig | null, id: string, cb: Callback<TvJob[]>): Abortable {
+  return call(http, cfg, 'POST', '/artworks/' + encodeURIComponent(id) + '/hide', undefined, function (err, j) {
+    if (err) return cb(err);
+    var out: TvJob[] = [], js = j.jobs instanceof Array ? j.jobs : [];
+    for (var i = 0; i < js.length; i++) if (js[i] && str(js[i].job)) out.push({ tv: str(js[i].tv), job: js[i].job });
+    cb(null, out);
   });
 }
 
