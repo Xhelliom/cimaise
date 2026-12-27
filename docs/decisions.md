@@ -1380,3 +1380,26 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Coût.** `artframes.js` 35 → 39 Ko, toujours chargé à la première ouverture. `app.js` et `app.css` inchangés ; aucune dépendance,
   aucune minuterie.
 - **Non fait.** Essai sur la Frame et contre un vrai Art Frames.
+
+## 2026-12-27 — Art Frames : l'onglet Explorer et sa grille à filtres
+
+- **Quoi.** Deux onglets en haut, « Chez moi » et « Explorer » (maquettes 2, 3 et 4). Explorer : Thèmes, Genres, Musées, Époques ; OK
+  ouvre la grille déjà filtrée, avec un bouton par autre filtre. OK sur un bouton ouvre à droite la liste des valeurs
+  (`ui/filter.ts`), « Toutes » ou « Tous » d'abord. Les filtres se cumulent ; un filtre actif est doré.
+- **Chunk à part.** `explorer.js` (9,3 Ko) est injecté à la première ouverture de l'onglet. `artframes.js` lui prête les rangées, la
+  grille et la liste virtualisée (`kit`), sinon elles y seraient en double.
+- **Focus.** Haut depuis la première rangée va à l'onglet ouvert (avant : à « Revenir à l'automatique », désormais à droite des
+  onglets). OK ouvre l'onglet, le focus seul n'ouvre rien. La grille d'Explorer s'ouvre sur la première œuvre ; après le choix d'un
+  filtre, le focus reste sur son bouton, pour en cumuler un autre. Les messages de suivi passent sous la barre du haut.
+- **Afficher, Garder, Plus comme celle-ci** envoient toujours `work`, même si l'œuvre est déjà dans Art Frames : une découverte peut y
+  avoir été effacée depuis (30 jours). Première demande : « Téléchargement de « … » depuis le musée, quelques secondes… », 120
+  relectures au plus. Afficher ne garde pas ; Garder n'est plus proposé une fois l'œuvre dans Ma sélection. « Ne plus montrer »
+  n'est pas proposé dans Explorer (absent de la maquette).
+- **Ma sélection** reçoit l'œuvre gardée sans être relue. Une œuvre seulement affichée devient une découverte : la rangée
+  Découvertes ne la montre qu'à la prochaine ouverture d'Art Frames.
+- **Mémoire.** Grille de 5 212 œuvres parcourue jusqu'au bout dans les tests : 20 tuiles, 32 vignettes au plus. Les fiches texte des
+  œuvres déjà lues restent en mémoire (JSON seul). Une page d'avance au lieu de trois lignes, playlists comprises.
+- **Rangées** sorties de `home.ts` (`ui/rows.ts`), communes aux deux onglets.
+- **Aperçu.** Catalogue inventé de 9 000 œuvres (`scripts/dev/explorer.mjs`), écrit d'après `docs/api.md` ; téléchargement simulé.
+- **Coût.** `artframes.js` 39 → 42,7 Ko ; `app.js` et `app.css` inchangés ; aucune dépendance, aucune minuterie.
+- **Non fait.** Essai sur la Frame (fluidité de Bas maintenu) et contre un vrai Art Frames.

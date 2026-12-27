@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { createCatalogue } from './explorer.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundle = async (entry, extra = {}) =>
@@ -136,10 +137,15 @@ const afTile = (title, n) => `<svg xmlns="http://www.w3.org/2000/svg" width="480
 // Image entière : proportions variées, jamais plus de 1040×780 (contrat de picture.jpg).
 const afPicture = (title, n) => { const [w, h] = [[900, 758], [1040, 640], [560, 780]][n % 3]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="${w / 2}" y="${h / 2}" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`; };
 // La maquette retient ce qu'on lui demande (affichage, radio, playlist, garder, ne plus montrer) jusqu'à l'arrêt du serveur ;
-// createArtframesMock en rend une neuve.
+// createArtframesMock en rend une neuve. Explorer : catalogue inventé de quelques milliers d'œuvres (explorer.mjs) ; en afficher ou
+// en garder une la « télécharge » d'abord : la tâche reste en cours deux relectures.
+const afThumb = (title, n) => { const [w, h] = [[400, 337], [400, 246], [287, 400]][n % 3]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="hsl(${(n * 47) % 360},28%,${30 + (n % 4) * 7}%)"/><circle cx="${w * 0.7}" cy="${h * 0.35}" r="${h / 7}" fill="hsl(${(n * 47 + 40) % 360},45%,68%)"/><path d="M0 ${h * 0.7} L${w * 0.35} ${h * 0.4} L${w * 0.6} ${h * 0.68} L${w * 0.8} ${h * 0.52} L${w} ${h * 0.72} V${h} H0Z" fill="hsl(${(n * 47 + 20) % 360},30%,20%)"/></svg>`; };
 export const createArtframesMock = () => {
   let live = null;                       // ce qui remplace l'état enregistré après un « afficher » ou une radio
   const kept = [], hidden = [];          // identifiants, le dernier gardé en tête
+  const got = [];                        // œuvres d'Explorer téléchargées, la dernière en tête
+  const jobs = {};                       // tâches d'Explorer : relectures restantes, puis effet et résultat
+  let catalogue = null, jobCount = 0;
   return (method, url, auth, body) => {
     const fx = JSON.parse(readFileSync(`${root}mocks/artframes/api.json`, 'utf8'));
     const send = (name) => [fx[name].status, fx[name].body];
@@ -148,7 +154,7 @@ export const createArtframesMock = () => {
     if (auth !== 'Bearer ' + AF_TOKEN) return send('signed-out');
     // « Ma sélection » : les deux œuvres enregistrées (Art Frames d'aujourd'hui, sans year, museum ni picture_url), puis celles du
     // lot « AJ » d'après son contrat. Découvertes : ?kind=discovery.
-    const base = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], proposed = fx['artworks-discovery'].body.artworks;
+    const base = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], found0 = fx['artworks-discovery'].body.artworks, proposed = [...got, ...found0];
     // Playlist « fleurs » : 56 œuvres sur trois pages, titres repris d'une page à l'autre (lot « AJ », d'après son contrat).
     const flowers = ['playlist-artworks', 'playlist-artworks-2', 'playlist-artworks-3'].flatMap((n) => fx[n].body.artworks);
     const arts = [...base, ...proposed, ...flowers];   // toutes, pour les images
@@ -156,9 +162,48 @@ export const createArtframesMock = () => {
     const found = proposed.filter((a) => !kept.includes(a.id) && !hidden.includes(a.id));
     const known = [...mine, ...found, ...flowers];
     // Œuvres d'une playlist, dans son ordre ; Découverte : ses trouvailles, gardées comprises.
-    const inPlaylist = { discovery: proposed.filter((a) => !hidden.includes(a.id)), 'pl-noel': fx['artworks-aj'].body.artworks.slice(1), 'pl-fleurs': flowers, 'pl-hiver': [] };
+    const inPlaylist = { discovery: found0.filter((a) => !hidden.includes(a.id)), 'pl-noel': fx['artworks-aj'].body.artworks.slice(1), 'pl-fleurs': flowers, 'pl-hiver': [] };
     const until = () => new Date(Date.now() + 2 * 3600e3).toISOString();
     const hold = (over) => { const end = until(); live = { artwork: null, playlist: null, radio: null, screen: { id: 'artwork', name: 'Artwork' }, pause: { reason: 'hold', until: end }, ...over(end) }; };
+    // --- Explorer
+    catalogue ??= createCatalogue(fx._explorer);
+    const own = (w) => got.find((a) => a.work === w.work);
+    const download = (w) => {
+      if (!own(w)) { const id = 'ex-' + w.n; got.unshift({ id, work: w.work, title: w.title, artist: w.artist, year: w.year, museum: w.museum, tile_url: `/api/v1/artworks/${id}/tile.jpg?v=0`, picture_url: `/api/v1/artworks/${id}/picture.jpg?v=0` }); }
+      return own(w);
+    };
+    const later = (w, state, effect) => {
+      const id = 'explorer-' + (++jobCount);
+      jobs[id] = { left: own(w) ? 0 : 2, end: () => { const a = download(w); effect(a); return { id, tv: 'main', state, reason: null, message: '', artwork: a.id }; } };
+      return [202, { job: id }];
+    };
+    const thumb = method === 'GET' && path.startsWith('/api/v1/explorer/thumbs/');
+    if (thumb) { const w = catalogue.byThumb(path); return w ? [200, afThumb(w.title, w.n), 'image/svg+xml'] : send('unknown-work'); }
+    if (method === 'GET' && path === '/api/v1/explorer') return [200, catalogue.rows()];
+    if (method === 'GET' && /^\/api\/v1\/explorer\/(works|filters)$/.test(path)) {
+      const f = catalogue.filters(u.searchParams);
+      if (!f) return send('bad-filter');
+      if (path.endsWith('filters')) return [200, catalogue.choices(f)];
+      const cursor = u.searchParams.get('cursor');
+      if (cursor !== null && !/^\d+$/.test(cursor)) return send('artworks-bad-cursor');
+      const p = catalogue.page(f, cursor);
+      return [200, { ...p, works: p.works.map((w) => {
+        const a = own(w), t = catalogue.tile(w);
+        return { work: w.work, id: a ? a.id : null, kind: a ? (kept.includes(a.id) ? 'selection' : 'discovery') : null, title: w.title, artist: w.artist, year: w.year, museum: w.museum, tile_url: t, picture_url: a ? a.picture_url : t };
+      }) }];
+    }
+    if (method === 'POST' && path === '/api/v1/explorer/keep') {
+      let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
+      if (!b || !b.work) return send('show-bad-request');
+      const w = catalogue.find(b.work);
+      return w ? later(w, 'kept', (a) => { if (!kept.includes(a.id)) kept.unshift(a.id); }) : send('unknown-work');
+    }
+    const job = /^\/api\/v1\/jobs\/(explorer-\d+)$/.exec(path);
+    if (job && method === 'GET' && jobs[job[1]]) {
+      const j = jobs[job[1]];
+      if (j.left-- > 0) return [200, { id: job[1], tv: 'main', state: 'running', reason: null, message: '' }];
+      return [200, j.result ??= j.end()];
+    }
     const pic = /^\/api\/v1\/artworks\/([^/]+)\/picture\.jpg$/.exec(path);
     if (pic && method === 'GET') {
       const i = arts.findIndex((a) => a.id === pic[1] && a.picture_url);
@@ -199,17 +244,21 @@ export const createArtframesMock = () => {
     // Radio : l'œuvre « Blue » est trop peu connue (409), les autres partent.
     if (route === 'POST /api/v1/radio') {
       let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
-      if (!b || !b.artwork) return send('show-bad-request');
-      const from = known.find((a) => a.id === b.artwork);
-      if (!from) return send('show-unknown-artwork');
+      if (!b || [b.artwork, b.work].filter(Boolean).length !== 1) return send('show-bad-request');
+      const from = b.work ? catalogue.find(b.work) : known.find((a) => a.id === b.artwork);
+      if (!from) return send(b.work ? 'unknown-work' : 'show-unknown-artwork');
       if (from.id === base[0].id) return send('radio-too-little-known');
       hold((end) => ({ artwork: base.find((a) => a.id !== from.id && a.picture_url), radio: { name: `Plus comme « ${from.title} »`, until: end } }));
       return [202, { job: 'maquette-1' }];
     }
     if (route === 'POST /api/v1/show') {
       let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
-      if (!b || [b.artwork, b.layout, b.playlist].filter(Boolean).length !== 1) return send('show-bad-request');
+      if (!b || [b.artwork, b.work, b.layout, b.playlist].filter(Boolean).length !== 1) return send('show-bad-request');
       if (b.hold && !['next-change', 'hour', 'resumed'].includes(b.hold)) return send('show-bad-hold');
+      if (b.work) {
+        const w = catalogue.find(b.work);
+        return w ? later(w, 'shown', (a) => hold(() => ({ artwork: a }))) : send('unknown-work');
+      }
       const art = known.find((a) => a.id === b.artwork), layout = fx.layouts.body.layouts.find((l) => l.id === b.layout);
       const list = fx.playlists.body.playlists.find((p) => p.id === b.playlist);
       if (b.artwork && !art) return send('show-unknown-artwork');
@@ -274,6 +323,7 @@ const routes = {
   '/app/plex.js': async () => [await bundle('apps/tv/src/chunks/plex.ts'), 'text/javascript'],
   '/app/settings.js': async () => [await bundle('apps/tv/src/chunks/settings.ts'), 'text/javascript'],
   '/app/artframes.js': async () => [await bundle('apps/tv/src/chunks/artframes.ts'), 'text/javascript'],
+  '/app/explorer.js': async () => [await bundle('apps/tv/src/chunks/explorer.ts'), 'text/javascript'],
   '/app/overseerr.js': async () => [await bundle('apps/tv/src/chunks/overseerr.ts'), 'text/javascript'],
   '/app/fonts/outfit-latin.woff2': async () => [readFileSync(`${root}packages/launcher/src/home/fonts/outfit-latin.woff2`), 'font/woff2'],
   '/app/app.css': async () => [await bundle('apps/tv/src/style.css', { external: ['*.woff2'] }), 'text/css'],
