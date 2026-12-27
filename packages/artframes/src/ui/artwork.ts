@@ -1,17 +1,19 @@
 import { Panel } from '../../../tv-core/src/router/router';
 import { Key } from '../../../tv-core/src/keys';
 import { Abortable, ArtFramesConfig, Artwork, Http } from '../api/types';
-import { hideArtwork, keepArtwork, show, startRadio } from '../api/client';
+import { hideArtwork, keepArtwork, keepWork, ownArtwork, show, startRadio } from '../api/client';
 import { revokeTile, TileLoader } from '../api/tile';
-import { Timers, Tracker } from './job';
+import { JobTexts, Timers, Tracker } from './job';
 
 // Fiche d'une œuvre (maquette 5-fiche.png) : image à gauche, titre, artiste, année, musée, puis les boutons. L'ouvrir n'envoie
 // rien à la Frame. Haut et Bas : les boutons ; Gauche et Droite : l'œuvre voisine de la liste d'origine ; Retour n'est pas
-// consommé : le routeur rend cette liste telle qu'elle était. Une seule image en mémoire, libérée à chaque changement.
+// consommé : le routeur rend cette liste telle qu'elle était. Une œuvre d'Explorer (work) est téléchargée par Art Frames à la
+// première demande : quelques secondes, dites pendant l'attente. L'afficher ne la garde pas. Une seule image en mémoire, libérée à chaque changement.
 
 // Liste d'où vient l'œuvre (rangée, grille) : lue en direct, elle peut s'allonger (pages) pendant que la fiche est ouverte.
 export interface ArtworkSource {
   title: string;
+  back?: string;               // ce que Retour rend (« la liste » par défaut)
   count(): number;
   get(i: number): Artwork | null;
   near(i: number): void;       // la fiche en est là : demander la page suivante si la fin approche
@@ -34,12 +36,15 @@ export interface ArtworkArg {
 }
 
 var SETTLE_MS = 150;           // Gauche ou Droite maintenue : seule l'image de l'œuvre où l'on s'arrête est lue
+var WORK_MAX = 120;            // œuvre d'Explorer : le musée envoie d'abord l'image
 var RADIO_MAX = 120;           // la radio cherche d'abord une œuvre dans les musées : suivi plus long
 
 export var ARTWORK_CSS =
   '.afw-pic{position:absolute;left:120px;top:120px;width:1040px;height:780px;display:flex;align-items:center;justify-content:center}' +
   '.afw-img{display:block;max-width:1040px;max-height:780px;border-radius:8px}' +
   '.afw-img.tile{width:1040px;height:585px}' +
+  '.afw-img.whole{width:1040px;height:780px;object-fit:contain}' +   // vignette du catalogue : œuvre entière, agrandie
+
   '.afw-img:not([src]){visibility:hidden}' +
   '.afw-col{position:absolute;left:1240px;top:120px;width:560px;height:780px;display:flex;flex-direction:column;justify-content:center}' +
   '.afw-sur{flex:none;font-size:24px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#d6b679}' +
@@ -75,7 +80,7 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
   var btnBox = div('afw-btns', col);
   var msg = div('afw-msg', root);
   var hint = div('afw-hint l', root);
-  div('afw-hint r', root, 'Retour : la liste, au même endroit');
+  div('afw-hint r', root, 'Retour : ' + (src.back || 'la liste') + ', au même endroit');
 
   var index = arg.index, art: Artwork | null = null, gone = false;
   var buttons: Button[] = [], btnEls: HTMLElement[] = [], focus = 0;
@@ -97,7 +102,7 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
       if (gone || art !== a) { if (u) revokeTile(u); return; }
       if (err || !u) { if (url !== a.tileUrl) loadImage(a, a.tileUrl); return; }
       blob = u;
-      img.className = url === a.tileUrl ? 'afw-img tile' : 'afw-img';
+      img.className = url === a.tileUrl ? 'afw-img ' + (a.work ? 'whole' : 'tile') : 'afw-img';
       img.setAttribute('src', u);
     });
   }
@@ -115,11 +120,11 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
 
   // « Afficher » reprend toujours le focus : « Ne plus montrer » ne se retrouve jamais sous OK sur une autre œuvre.
   function paintButtons(): void {
-    var found = art !== null && art.kind === 'discovery';
+    var found = art !== null && art.kind === 'discovery', explored = art !== null && !!art.work;
     buttons = [{ label: 'Afficher sur la Frame', run: showNow }];
-    if (found) buttons.push({ label: 'Garder dans Ma sélection', run: keep });
+    if (found || (explored && art!.kind !== 'selection')) buttons.push({ label: 'Garder dans Ma sélection', run: keep });
     buttons.push({ label: 'Plus comme celle-ci', run: radio });
-    if (found) buttons.push({ label: 'Ne plus montrer', run: hide });
+    if (found && !explored) buttons.push({ label: 'Ne plus montrer', run: hide });
     while (btnEls.length) btnBox.removeChild(btnEls.pop()!);
     for (var i = 0; i < buttons.length; i++) btnEls.push(div('afw-btn', btnBox, buttons[i].label));
     focus = 0;
@@ -152,10 +157,23 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
   // --- Boutons
   function name(a: Artwork): string { return '« ' + (a.title || 'Sans titre') + ' »'; }
 
+  // Pas encore dans Art Frames : l'image vient du musée, l'attente se compte en secondes.
+  function downloading(a: Artwork): string { return a.work && !a.id ? 'Téléchargement de ' + name(a) + ' depuis le musée, quelques secondes…' : ''; }
+
+  // Fin d'une tâche sur une œuvre d'Explorer : elle est dans Art Frames, même si la TV l'a refusée.
+  function arrived(a: Artwork, id: string | undefined, kind: 'selection' | 'discovery'): void {
+    if (!id) return;
+    a.id = id;
+    if (a.kind !== 'selection') a.kind = kind;
+  }
+
   function showNow(a: Artwork): void {
-    tracker.run('Envoi : ' + name(a) + '…', function (done) {
-      return show(arg.http, arg.config(), { tv: arg.tv, artwork: a.id, artMode: arg.artMode }, function (err, job) {
-        done(err, job, { what: name(a) });
+    var wait = downloading(a), texts: JobTexts = { what: name(a) };
+    if (wait) texts.wait = wait;
+    if (a.work) { texts.max = WORK_MAX; texts.ended = function (j) { arrived(a, j.artwork, 'discovery'); }; }
+    tracker.run(wait || 'Envoi : ' + name(a) + '…', function (done) {
+      return show(arg.http, arg.config(), a.work ? { tv: arg.tv, work: a.work, artMode: arg.artMode } : { tv: arg.tv, artwork: a.id, artMode: arg.artMode }, function (err, job) {
+        done(err, job, texts);
       });
     });
   }
@@ -163,19 +181,38 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
   function radio(a: Artwork): void {
     var wait = 'Recherche d’œuvres proches de ' + name(a) + '…';
     tracker.run(wait, function (done) {
-      return startRadio(arg.http, arg.config(), { tv: arg.tv, artwork: a.id, artMode: arg.artMode }, function (err, job) {
+      return startRadio(arg.http, arg.config(), a.work ? { tv: arg.tv, work: a.work, artMode: arg.artMode } : { tv: arg.tv, artwork: a.id, artMode: arg.artMode }, function (err, job) {
         done(err, job, { what: 'des œuvres proches de ' + name(a), wait: wait, max: RADIO_MAX });
       });
     });
   }
 
+  function isKept(a: Artwork, own: Artwork): void {
+    src.kept(own);
+    if (!gone && art === a) paintButtons();
+  }
+
   function keep(a: Artwork): void {
-    tracker.run('Ajout à Ma sélection : ' + name(a) + '…', function (done) {
+    var first = 'Ajout à Ma sélection : ' + name(a) + '…', wait = downloading(a) || first;
+    if (a.work) {
+      tracker.run(wait, function (done) {
+        return keepWork(arg.http, arg.config(), a.work!, function (err, job) {
+          done(err, job, { what: name(a), wait: wait, max: WORK_MAX, ended: function (j) {
+            if (j.state !== 'kept') return;
+            a.kind = 'selection';
+            arrived(a, j.artwork, 'selection');
+            var cfg = arg.config();
+            if (cfg && a.id) isKept(a, ownArtwork(cfg, a));
+          } });
+        });
+      });
+      return;
+    }
+    tracker.run(first, function (done) {
       return keepArtwork(arg.http, arg.config(), a.id, function (err) {
         if (!err) {
           a.kind = 'selection';
-          src.kept(a);
-          if (!gone && art === a) paintButtons();
+          isKept(a, a);
         }
         done(err, null, undefined, 'Dans Ma sélection : ' + name(a));
       });

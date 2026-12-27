@@ -189,9 +189,9 @@ Barre de lecture lisible, sans chevauchement
   - [x] Garder et Ne plus montrer mettent les rangées à jour sans recharger
   - [x] Une radio en cours se voit en tête, et « Revenir à l’automatique » l’arrête
 
-### Lot — Parcourir 2. Playlists ouvertes et Explorer (planned, one at a time)
+### Lot — Parcourir 2. Playlists ouvertes et Explorer (launched, one at a time)
 
-- **Art Frames : l’onglet Explorer et sa grille à filtres** — backlog
+- **Art Frames : l’onglet Explorer et sa grille à filtres** — done
   - after: Art Frames : ouvrir une playlist et voir ses œuvres
 
   Demande l’API du lot art-frames « AJ. L’API pour parcourir depuis la TV » (GET /explorer, /explorer/works, /explorer/filters ; « work » dans POST /show, /explorer/keep et /radio). D’après 2-explorer.png, 3-filtre.png et 4-grille.png :
@@ -205,12 +205,12 @@ Barre de lecture lisible, sans chevauchement
   
   Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
 
-  - [ ] De l’accueil d’Explorer à une œuvre affichée sans rien taper
-  - [ ] Les filtres se cumulent et le nombre d’œuvres suit
-  - [ ] Afficher ne garde pas l’œuvre ; Garder la met dans Ma sélection
-  - [ ] Le nombre d’éléments à l’écran et de vignettes en mémoire reste borné dans une grille de plusieurs milliers d’œuvres
-  - [ ] Retour : fiche, grille au même endroit, Explorer, accueil
-- **Art Frames : ouvrir une playlist et voir ses œuvres** — backlog
+  - [x] De l’accueil d’Explorer à une œuvre affichée sans rien taper
+  - [x] Les filtres se cumulent et le nombre d’œuvres suit
+  - [x] Afficher ne garde pas l’œuvre ; Garder la met dans Ma sélection
+  - [x] Le nombre d’éléments à l’écran et de vignettes en mémoire reste borné dans une grille de plusieurs milliers d’œuvres
+  - [x] Retour : fiche, grille au même endroit, Explorer, accueil
+- **Art Frames : ouvrir une playlist et voir ses œuvres** — done
   - after: Art Frames : l’écran « Chez moi », avec les rangées Playlists et Découvertes
 
   Demande l’API du lot art-frames « AJ. L’API pour parcourir depuis la TV » (GET /playlists/<id>/artworks). OK sur une playlist, depuis packages/artframes/src/ui/home.ts, ouvre une grille : nouveau packages/artframes/src/ui/grid.ts, même disposition que 4-grille.png, quatre œuvres par ligne. À la place des filtres, un bouton « Lancer sur la Frame », qui a le focus à l’ouverture. OK sur une œuvre ouvre sa fiche. Les pages suivantes se chargent en descendant. Écrire la grille pour qu’Explorer la réutilise à la carte suivante.
@@ -219,6 +219,6 @@ Barre de lecture lisible, sans chevauchement
   
   Règles du projet : TypeScript vers ES5, listes virtualisées de tv-core, aucune animation hors transform et opacité, adresses blob: libérées. Compléter la maquette de l’API (mocks/artframes/api.json, scripts/dev/server.mjs) et tests/artframes-ui.test.mjs. Publier sur la carte des captures 1920 × 1080 de l’aperçu. Contrat de l’API : docs/api.md du dépôt art-frames, branche homelab.
 
-  - [ ] Une playlist montre ses œuvres et se lance d’un bouton
-  - [ ] OK sur une œuvre ouvre la fiche, Retour rend la grille au même endroit
-  - [ ] Une longue playlist se charge page par page, et les vignettes lointaines sont libérées
+  - [x] Une playlist montre ses œuvres et se lance d’un bouton
+  - [x] OK sur une œuvre ouvre la fiche, Retour rend la grille au même endroit
+  - [x] Une longue playlist se charge page par page, et les vignettes lointaines sont libérées

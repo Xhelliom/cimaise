@@ -16,7 +16,21 @@
   "state-radio",
   "state-playlist",
   "show-empty-playlist",
-  "show-unknown-playlist"
+  "show-unknown-playlist",
+  "playlist-artworks",
+  "playlist-artworks-2",
+  "playlist-artworks-3",
+  "explorer",
+  "explorer-empty",
+  "explorer-works",
+  "explorer-filters",
+  "explorer-keep",
+  "job-kept",
+  "job-shown-work",
+  "job-museum-failed",
+  "unknown-work",
+  "bad-filter",
+  "unreadable-catalogue"
  ],
  "ping": {
   "status": 200,
@@ -501,5 +515,1033 @@
   "body": {
    "status": "unknown-playlist"
   }
+ },
+ "playlist-artworks": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-irises",
+     "museum": "J. Paul Getty Museum",
+     "picture_url": "/api/v1/artworks/aj-irises/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+     "title": "Irises",
+     "year": "1889"
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-02",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-02/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-02/tile.jpg?v=0",
+     "title": "Sunflowers",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-03",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-03/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-03/tile.jpg?v=0",
+     "title": "Almond Blossom",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-04",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-04/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-04/tile.jpg?v=0",
+     "title": "Roses",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-05",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-05/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-05/tile.jpg?v=0",
+     "title": "Oleanders",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-06",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-06/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-06/tile.jpg?v=0",
+     "title": "Water Lilies",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-07",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-07/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-07/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-08",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-08/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-08/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-09",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-09/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-09/tile.jpg?v=0",
+     "title": "Chrysanthemums",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-10",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-10/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-10/tile.jpg?v=0",
+     "title": "Poppy Field",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-11",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-11/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-11/tile.jpg?v=0",
+     "title": "Picking Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-12",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-12/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-12/tile.jpg?v=0",
+     "title": "Spring Bouquet",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-13",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-13/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-13/tile.jpg?v=0",
+     "title": "Flowers in a Vase",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-14",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-14/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-14/tile.jpg?v=0",
+     "title": "Peonies",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-15",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-15/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-15/tile.jpg?v=0",
+     "title": "Vase of White Lilacs and Roses",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-16",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-16/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-16/tile.jpg?v=0",
+     "title": "Roses and Lilies",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-17",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-17/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-17/tile.jpg?v=0",
+     "title": "Asters and Fruit on a Table",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-18",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-18/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-18/tile.jpg?v=0",
+     "title": "Still Life with Flowers and Fruit",
+     "year": ""
+    },
+    {
+     "artist": "Jan Davidsz. de Heem",
+     "id": "aj-fleur-19",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-19/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-19/tile.jpg?v=0",
+     "title": "Vase of Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Jan van Huysum",
+     "id": "aj-fleur-20",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-20/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-20/tile.jpg?v=0",
+     "title": "Flowers in an Urn",
+     "year": ""
+    },
+    {
+     "artist": "Rachel Ruysch",
+     "id": "aj-fleur-21",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-21/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-21/tile.jpg?v=0",
+     "title": "Still Life with Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Ambrosius Bosschaert the Elder",
+     "id": "aj-fleur-22",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-22/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-22/tile.jpg?v=0",
+     "title": "Flower Still Life",
+     "year": ""
+    },
+    {
+     "artist": "Jan Brueghel the Elder",
+     "id": "aj-fleur-23",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-23/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-23/tile.jpg?v=0",
+     "title": "Bouquet in a Clay Vase",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-24",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-24/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-24/tile.jpg?v=0",
+     "title": "Sunflowers (2)",
+     "year": ""
+    }
+   ],
+   "next_cursor": "aj-fleur-24"
+  }
+ },
+ "playlist-artworks-2": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-25",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-25/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-25/tile.jpg?v=0",
+     "title": "Almond Blossom (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-26",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-26/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-26/tile.jpg?v=0",
+     "title": "Roses (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-27",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-27/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-27/tile.jpg?v=0",
+     "title": "Oleanders (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-28",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-28/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-28/tile.jpg?v=0",
+     "title": "Water Lilies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-29",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-29/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-29/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-30",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-30/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-30/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-31",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-31/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-31/tile.jpg?v=0",
+     "title": "Chrysanthemums (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-32",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-32/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-32/tile.jpg?v=0",
+     "title": "Poppy Field (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-33",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-33/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-33/tile.jpg?v=0",
+     "title": "Picking Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-34",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-34/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-34/tile.jpg?v=0",
+     "title": "Spring Bouquet (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-35",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-35/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-35/tile.jpg?v=0",
+     "title": "Flowers in a Vase (2)",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-36",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-36/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-36/tile.jpg?v=0",
+     "title": "Peonies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-37",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-37/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-37/tile.jpg?v=0",
+     "title": "Vase of White Lilacs and Roses (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-38",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-38/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-38/tile.jpg?v=0",
+     "title": "Roses and Lilies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-39",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-39/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-39/tile.jpg?v=0",
+     "title": "Asters and Fruit on a Table (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-40",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-40/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-40/tile.jpg?v=0",
+     "title": "Still Life with Flowers and Fruit (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan Davidsz. de Heem",
+     "id": "aj-fleur-41",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-41/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-41/tile.jpg?v=0",
+     "title": "Vase of Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan van Huysum",
+     "id": "aj-fleur-42",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-42/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-42/tile.jpg?v=0",
+     "title": "Flowers in an Urn (2)",
+     "year": ""
+    },
+    {
+     "artist": "Rachel Ruysch",
+     "id": "aj-fleur-43",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-43/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-43/tile.jpg?v=0",
+     "title": "Still Life with Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Ambrosius Bosschaert the Elder",
+     "id": "aj-fleur-44",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-44/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-44/tile.jpg?v=0",
+     "title": "Flower Still Life (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan Brueghel the Elder",
+     "id": "aj-fleur-45",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-45/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-45/tile.jpg?v=0",
+     "title": "Bouquet in a Clay Vase (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-46",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-46/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-46/tile.jpg?v=0",
+     "title": "Sunflowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-47",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-47/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-47/tile.jpg?v=0",
+     "title": "Almond Blossom (3)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-48",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-48/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-48/tile.jpg?v=0",
+     "title": "Roses (3)",
+     "year": ""
+    }
+   ],
+   "next_cursor": "aj-fleur-48"
+  }
+ },
+ "playlist-artworks-3": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-49",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-49/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-49/tile.jpg?v=0",
+     "title": "Oleanders (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-50",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-50/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-50/tile.jpg?v=0",
+     "title": "Water Lilies (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-51",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-51/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-51/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-52",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-52/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-52/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-53",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-53/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-53/tile.jpg?v=0",
+     "title": "Chrysanthemums (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-54",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-54/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-54/tile.jpg?v=0",
+     "title": "Poppy Field (3)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-55",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-55/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-55/tile.jpg?v=0",
+     "title": "Picking Flowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-56",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-56/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-56/tile.jpg?v=0",
+     "title": "Spring Bouquet (3)",
+     "year": ""
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ "explorer": {
+  "status": 200,
+  "body": {
+   "themes": [
+    {
+     "key": "winter",
+     "name": "Neige et hiver",
+     "count": 498,
+     "tile_url": "/api/v1/explorer/thumbs/commons/29840616.webp"
+    },
+    {
+     "key": "seaside",
+     "name": "Au bord de la mer",
+     "count": 1979,
+     "tile_url": "/api/v1/explorer/thumbs/rijks/3.webp"
+    }
+   ],
+   "genres": [
+    {
+     "key": "landscapes",
+     "name": "Paysages",
+     "count": 7261,
+     "tile_url": "/api/v1/explorer/thumbs/nga/4.webp"
+    }
+   ],
+   "museums": [
+    {
+     "key": "rijks",
+     "name": "Rijksmuseum",
+     "count": 2844,
+     "tile_url": "/api/v1/explorer/thumbs/rijks/5.webp"
+    }
+   ],
+   "epochs": [
+    {
+     "key": "1870-1914",
+     "name": "1870 – 1914",
+     "style": "Impressionnisme et Belle Époque",
+     "count": 9915,
+     "tile_url": "/api/v1/explorer/thumbs/met/6.webp"
+    }
+   ]
+  }
+ },
+ "explorer-empty": {
+  "status": 200,
+  "body": {
+   "themes": [],
+   "genres": [],
+   "museums": [],
+   "epochs": []
+  }
+ },
+ "explorer-works": {
+  "status": 200,
+  "body": {
+   "total": 215,
+   "works": [
+    {
+     "work": "commons:29840616",
+     "id": null,
+     "kind": null,
+     "title": "Street in Røros in Winter",
+     "artist": "Harald Sohlberg",
+     "year": "1903",
+     "museum": "Wikimedia Commons",
+     "tile_url": "/api/v1/explorer/thumbs/commons/29840616.webp",
+     "picture_url": "/api/v1/explorer/thumbs/commons/29840616.webp"
+    },
+    {
+     "work": "commons:7",
+     "id": "aj-argenteuil",
+     "kind": "selection",
+     "title": "Snow Effect at Argenteuil",
+     "artist": "Claude Monet",
+     "year": "1875",
+     "museum": "Wikimedia Commons",
+     "tile_url": "/api/v1/explorer/thumbs/commons/7.webp",
+     "picture_url": "/api/v1/artworks/aj-argenteuil/picture.jpg?v=0"
+    }
+   ],
+   "next_cursor": "24"
+  }
+ },
+ "explorer-filters": {
+  "status": 200,
+  "body": {
+   "theme": {
+    "total": 9915,
+    "values": [
+     {
+      "key": "winter",
+      "name": "Neige et hiver",
+      "count": 215
+     }
+    ]
+   },
+   "genre": {
+    "total": 215,
+    "values": [
+     {
+      "key": "landscapes",
+      "name": "Paysages",
+      "count": 150
+     }
+    ]
+   },
+   "museum": {
+    "total": 215,
+    "values": [
+     {
+      "key": "rijks",
+      "name": "Rijksmuseum",
+      "count": 12
+     }
+    ]
+   },
+   "epoch": {
+    "total": 498,
+    "values": [
+     {
+      "key": "1870-1914",
+      "name": "1870 – 1914",
+      "style": "Impressionnisme et Belle Époque",
+      "count": 215
+     },
+     {
+      "key": "1915-",
+      "name": "Depuis 1915",
+      "style": null,
+      "count": 35
+     }
+    ]
+   }
+  }
+ },
+ "explorer-keep": {
+  "status": 202,
+  "body": {
+   "job": "keepWork1"
+  }
+ },
+ "job-kept": {
+  "status": 200,
+  "body": {
+   "id": "keepWork1",
+   "tv": "main",
+   "state": "kept",
+   "reason": null,
+   "message": "Dans Ma sélection.",
+   "artwork": "new-1"
+  }
+ },
+ "job-shown-work": {
+  "status": 200,
+  "body": {
+   "id": "7WePw6u5up_d",
+   "tv": "main",
+   "state": "shown",
+   "reason": null,
+   "message": "The TV confirmed this artwork is selected.",
+   "artwork": "new-1"
+  }
+ },
+ "job-museum-failed": {
+  "status": 200,
+  "body": {
+   "id": "keepWork1",
+   "tv": "main",
+   "state": "refused",
+   "reason": "museum-failed",
+   "message": "Un musée n’a pas répondu.",
+   "artwork": null
+  }
+ },
+ "unknown-work": {
+  "status": 404,
+  "body": {
+   "status": "unknown-work"
+  }
+ },
+ "bad-filter": {
+  "status": 400,
+  "body": {
+   "status": "bad-filter"
+  }
+ },
+ "unreadable-catalogue": {
+  "status": 503,
+  "body": {
+   "status": "unreadable-catalogue"
+  }
+ },
+ "_explorer": {
+  "about": "Catalogue inventé pour l'aperçu (scripts/dev/explorer.mjs en tire quelques milliers d'œuvres) ; titres et artistes repris des maquettes.",
+  "theme": [
+   {
+    "key": "winter",
+    "name": "Neige et hiver"
+   },
+   {
+    "key": "impressionists",
+    "name": "Les impressionnistes"
+   },
+   {
+    "key": "venice",
+    "name": "Venise"
+   },
+   {
+    "key": "seaside",
+    "name": "Au bord de la mer"
+   },
+   {
+    "key": "night",
+    "name": "Nuits et clairs de lune"
+   },
+   {
+    "key": "bouquets",
+    "name": "Bouquets"
+   }
+  ],
+  "genre": [
+   {
+    "key": "landscapes",
+    "name": "Paysages"
+   },
+   {
+    "key": "still-life",
+    "name": "Fleurs et natures mortes"
+   },
+   {
+    "key": "cities",
+    "name": "Villes et monuments"
+   },
+   {
+    "key": "animals",
+    "name": "Animaux"
+   },
+   {
+    "key": "portraits",
+    "name": "Portraits"
+   }
+  ],
+  "museum": [
+   {
+    "key": "commons",
+    "name": "Wikimedia Commons"
+   },
+   {
+    "key": "rijks",
+    "name": "Rijksmuseum"
+   },
+   {
+    "key": "met",
+    "name": "Metropolitan Museum"
+   },
+   {
+    "key": "nga",
+    "name": "National Gallery of Art"
+   }
+  ],
+  "epoch": [
+   {
+    "key": "-1399",
+    "name": "Avant 1400",
+    "style": "Antiquité et Moyen Âge"
+   },
+   {
+    "key": "1400-1599",
+    "name": "1400 – 1599",
+    "style": "Renaissance"
+   },
+   {
+    "key": "1600-1699",
+    "name": "1600 – 1699",
+    "style": "Siècle d’or et baroque"
+   },
+   {
+    "key": "1700-1799",
+    "name": "1700 – 1799",
+    "style": "Lumières"
+   },
+   {
+    "key": "1800-1869",
+    "name": "1800 – 1869",
+    "style": "Romantisme et réalisme"
+   },
+   {
+    "key": "1870-1914",
+    "name": "1870 – 1914",
+    "style": "Impressionnisme et Belle Époque"
+   },
+   {
+    "key": "1915-",
+    "name": "Depuis 1915",
+    "style": "Art moderne"
+   }
+  ],
+  "works": [
+   {
+    "title": "Street in Røros in Winter",
+    "artist": "Harald Sohlberg",
+    "year": "1903",
+    "themes": [
+     "winter"
+    ],
+    "genres": [
+     "cities"
+    ]
+   },
+   {
+    "title": "Snow Effect at Argenteuil",
+    "artist": "Claude Monet",
+    "year": "1875",
+    "themes": [
+     "winter",
+     "impressionists"
+    ],
+    "genres": [
+     "landscapes",
+     "cities"
+    ]
+   },
+   {
+    "title": "First Snow at Veneux-Nadon",
+    "artist": "Alfred Sisley",
+    "year": "1878",
+    "themes": [
+     "winter",
+     "impressionists"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Siberian Dogs in the Snow",
+    "artist": "Franz Marc",
+    "year": "1910",
+    "themes": [
+     "winter"
+    ],
+    "genres": [
+     "animals"
+    ]
+   },
+   {
+    "title": "Winter Landscape with Skaters",
+    "artist": "Hendrick Avercamp",
+    "year": "1608",
+    "themes": [
+     "winter"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Rocky Mountain Landscape",
+    "artist": "Albert Bierstadt",
+    "year": "1870",
+    "themes": [],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "The Harvesters",
+    "artist": "Pieter Bruegel",
+    "year": "1565",
+    "themes": [],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Wivenhoe Park, Essex",
+    "artist": "John Constable",
+    "year": "1816",
+    "themes": [],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Boats on the Beach",
+    "artist": "Hendrik Willem Mesdag",
+    "year": "1880",
+    "themes": [
+     "seaside"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "The Gulf Stream",
+    "artist": "Winslow Homer",
+    "year": "1899",
+    "themes": [
+     "seaside"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "The Sun of Venice Going to Sea",
+    "artist": "J. M. W. Turner",
+    "year": "1843",
+    "themes": [
+     "venice",
+     "seaside"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "View of the Grand Canal",
+    "artist": "Canaletto",
+    "year": "c. 1735",
+    "themes": [
+     "venice"
+    ],
+    "genres": [
+     "cities"
+    ]
+   },
+   {
+    "title": "Vase of Flowers",
+    "artist": "Jan Davidsz. de Heem",
+    "year": "c. 1660",
+    "themes": [
+     "bouquets"
+    ],
+    "genres": [
+     "still-life"
+    ]
+   },
+   {
+    "title": "Still Life with Fruit",
+    "artist": "Balthasar van der Ast",
+    "year": "1620",
+    "themes": [],
+    "genres": [
+     "still-life"
+    ]
+   },
+   {
+    "title": "The Threatened Swan",
+    "artist": "Jan Asselijn",
+    "year": "c. 1650",
+    "themes": [],
+    "genres": [
+     "animals"
+    ]
+   },
+   {
+    "title": "Moonlit Landscape",
+    "artist": "Aert van der Neer",
+    "year": "c. 1655",
+    "themes": [
+     "night"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Portrait of a Young Woman",
+    "artist": "Petrus Christus",
+    "year": "c. 1470",
+    "themes": [],
+    "genres": [
+     "portraits"
+    ]
+   },
+   {
+    "title": "The Bay",
+    "artist": "Lyonel Feininger",
+    "year": "1922",
+    "themes": [
+     "seaside"
+    ],
+    "genres": [
+     "landscapes"
+    ]
+   },
+   {
+    "title": "Unicorn in the Forest",
+    "artist": "Atelier inconnu",
+    "year": "c. 1390",
+    "themes": [],
+    "genres": [
+     "animals"
+    ]
+   }
+  ]
  }
 }

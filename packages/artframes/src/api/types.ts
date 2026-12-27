@@ -26,10 +26,20 @@ export type Callback<T> = (err: ArtFramesError | null, value?: T) => void;
 // kind : discovery (proposée par Art Frames, à garder ou à écarter), selection (« Ma sélection ») ou vide (inconnu).
 export interface Artwork {
   id: string; title: string; artist: string; tileUrl: string;
-  year: string; museum: string; pictureUrl: string; kind: 'selection' | 'discovery' | '';
+  year: string; museum: string; pictureUrl: string; kind: 'selection' | 'discovery' | ''; work?: string;
 }
+// work : nom de l'œuvre dans Explorer (« commons:29840616 »), présent seulement pour une œuvre lue par /explorer/works. Son id est vide
+// tant qu'Art Frames ne l'a pas téléchargée ; tileUrl est alors la vignette du catalogue : l'œuvre entière, 400 px au plus.
 export type ArtworkKind = 'selection' | 'discovery';
-export interface ArtworkPage { artworks: Artwork[]; nextCursor: string | null; }
+// total : nombre d'œuvres de toutes les pages (Explorer seulement).
+export interface ArtworkPage { artworks: Artwork[]; nextCursor: string | null; total?: number; }
+
+// Explorer : ce qui se choisit (un thème, un genre, un musée, une époque) et les choix déjà faits, par leur key.
+export type FilterName = 'theme' | 'genre' | 'museum' | 'epoch';
+export type Filters = { [name: string]: string };
+export interface FilterValue { key: string; name: string; style: string; count: number; tileUrl: string; }   // style : époques seulement
+// Pour chaque filtre : ses valeurs d'après les AUTRES choix, et total, le nombre d'œuvres sans lui (« Toutes »).
+export type FilterLists = { [name: string]: { total: number; values: FilterValue[] } };
 
 // Écran installé (Météo, Actualités…). ready faux : un réglage privé manque, à saisir sur sa page web.
 export interface Layout { id: string; name: string; ready: boolean; }
@@ -56,18 +66,19 @@ export interface TvState {
 
 // Durée de l'affichage choisi : jusqu'au prochain changement (défaut, 4 h au plus), une heure, ou jusqu'à « reprendre ».
 export type Hold = 'next-change' | 'hour' | 'resumed';
-// Une œuvre, un écran OU une playlist, un seul des trois. artMode : une TV allumée en mode TV (Cimaise affichée) passe en mode Art pour
+// Une œuvre, une œuvre d'Explorer (work), un écran OU une playlist, un seul des quatre. artMode : une TV allumée en mode TV (Cimaise affichée) passe en mode Art pour
 // montrer le choix (AF4, branche « Basculer en mode Art » d'art-frames) ; un Art Frames plus ancien ignore le champ.
-export interface ShowRequest { tv?: string; artwork?: string; layout?: string; playlist?: string; hold?: Hold; artMode?: boolean; }
+export interface ShowRequest { tv?: string; artwork?: string; work?: string; layout?: string; playlist?: string; hold?: Hold; artMode?: boolean; }
 
 // Radio « Plus comme celle-ci » : des œuvres proches de celle-ci, l'une après l'autre.
-export interface RadioRequest { tv?: string; artwork: string; artMode?: boolean; }
+export interface RadioRequest { tv?: string; artwork?: string; work?: string; artMode?: boolean; }
 // Tâche lancée sur une TV par « Ne plus montrer » (l'œuvre y était affichée).
 export interface TvJob { tv: string; job: string; }
 
 // Suivi d'un « afficher » : queued, running, shown, refused (reason : watching, asleep, unknown, unpaired, changed…) ou,
-// avec artMode seulement, unconfirmed (la TV n'a pas répondu). artMode : switched, already, tv-mode, unconfirmed, ou null.
+// kept (« Garder » d'une œuvre d'Explorer) ; avec artMode seulement, unconfirmed (la TV n'a pas répondu). artMode : switched, already, tv-mode, unconfirmed, ou null.
 export interface Job {
-  id: string; tv: string; state: 'queued' | 'running' | 'shown' | 'refused' | 'unconfirmed'; reason: string | null; message: string;
+  id: string; tv: string; state: 'queued' | 'running' | 'shown' | 'kept' | 'refused' | 'unconfirmed'; reason: string | null; message: string;
   artMode: string | null;
+  artwork?: string;            // œuvre d'Explorer téléchargée : son id dans Art Frames
 }

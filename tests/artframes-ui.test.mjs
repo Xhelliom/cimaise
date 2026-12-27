@@ -1,7 +1,7 @@
-// Écran Art Frames (packages/artframes/src/ui/home.ts), fiches d'une œuvre (artwork.ts) et d'une playlist (playlist.ts) : en tête
+// Écran Art Frames (packages/artframes/src/ui/home.ts), fiche d'une œuvre (artwork.ts), grille d'une playlist (playlist.ts, grid.ts) : en tête
 // (radio comprise), rangées Ma sélection, Playlists, Découvertes et Écrans, OK = la fiche, puis afficher et suivi de la tâche,
 // Garder et Ne plus montrer sans recharger, « Revenir à l'automatique », Retour sans rien envoyer, vignettes en blob: libérées. Transport, vignettes,
-// minuteries et DOM factices, nourris des réponses enregistrées sur art-frames (mocks/artframes/api.json).
+// Onglet Explorer (explorer.ts, filter.ts) : contre la maquette de l'API (scripts/dev), 9000 œuvres. Minuteries et DOM factices, nourris des réponses enregistrées sur art-frames (mocks/artframes/api.json).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -10,11 +10,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 
-let U;
+let U, X, createArtframesMock;
 before(async () => {
   const out = join(mkdtempSync(join(tmpdir(), 'af-ui-')), 'ui.cjs');
   await build({ entryPoints: ['packages/artframes/src/ui/home.ts'], bundle: true, format: 'cjs', target: 'es2017', outfile: out, logLevel: 'warning' });
   U = createRequire(import.meta.url)(out);
+  // Explorer dans son propre bundle, comme sur la TV (explorer.js).
+  const ex = out.replace('ui.cjs', 'explorer.cjs');
+  await build({ entryPoints: ['packages/artframes/src/ui/explorer.ts'], bundle: true, format: 'cjs', target: 'es2017', outfile: ex, logLevel: 'warning' });
+  X = createRequire(import.meta.url)(ex);
+  ({ createArtframesMock } = await import('../scripts/dev/server.mjs'));
 });
 
 const FX = JSON.parse(readFileSync('mocks/artframes/api.json', 'utf8'));
@@ -53,6 +58,7 @@ function fakeHttp(over = {}) {
     'GET /state': rec('state'), 'GET /artworks': rec('artworks'), 'GET /layouts': rec('layouts'),
     'GET /playlists': rec('playlists'), 'GET /discoveries': { status: 200, body: '{"artworks":[],"next_cursor":null}' },
     'POST /show': rec('show'), 'GET /jobs': rec('job-shown'), 'POST /resume': rec('resume'),
+    'GET /playlist-artworks': ({ url }) => rec('playlist-artworks' + ({ 'aj-fleur-24': '-2', 'aj-fleur-48': '-3' }[(url.split('cursor=')[1])] || '')),
     'POST /keep': rec('keep'), 'POST /hide': rec('hide'), 'POST /radio': rec('radio'), ...over
   };
   const http = (req, cb) => {
@@ -60,7 +66,7 @@ function fakeHttp(over = {}) {
     const path = req.url.replace(CFG.url + '/api/v1', '').replace(/[?/][^/]*$/, (m) => (m.charAt(0) === '?' ? '' : m));
     const act = /\/artworks\/[^/]+\/(keep|hide)$/.exec(req.url);
     const key = act ? req.method + ' /' + act[1] : req.method + ' ' + (path.startsWith('/jobs') ? '/jobs' : path.replace(/\?.*$/, ''));
-    let r = routes[/kind=discovery/.test(req.url) ? 'GET /discoveries' : key];
+    let r = routes[/kind=discovery/.test(req.url) ? 'GET /discoveries' : /\/playlists\/[^/]+\/artworks/.test(req.url) ? 'GET /playlist-artworks' : key];
     if (typeof r === 'function') r = r(req);
     if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];
     let live = true;
@@ -83,19 +89,20 @@ function fakeTimers() {
 }
 
 function open(opts = {}) {
-  const f = fakeHttp(opts.routes), t = fakeTiles(), timers = fakeTimers(), doc = fakeDoc();
+  const f = opts.http || fakeHttp(opts.routes), t = fakeTiles(), timers = fakeTimers(), doc = fakeDoc();
   // Routeur réduit à sa pile : mêmes appels suspend, resume et destroy que tv-core.
   const stack = [];
   const nav = {
     push: (x) => { stack[stack.length - 1].suspend(); stack.push(x); },
     pop: () => { stack.pop().destroy(); stack[stack.length - 1].resume(); },
   };
-  const p = U.createArtFramesPanel({ http: f.http, tiles: opts.tiles || t.tiles, timers, doc, config: opts.config || (() => CFG), artMode: opts.artMode !== false, nav });
+  const p = U.createArtFramesPanel({ http: f.http, tiles: opts.tiles || t.tiles, timers, doc, config: opts.config || (() => CFG), artMode: opts.artMode !== false, nav, explorer: opts.explorer || { get: (ok) => ok(X) } });
   stack.push(p);
   const top = () => stack[stack.length - 1];
   const key = (...ks) => ks.forEach((k) => { if (!top().onKey(k) && k === 'back') nav.pop(); });
   return { p, f, t, timers, root: p.el, key, top, stack };
 }
+const tabs = (root) => byClass(root, 'af-tab').map((t) => t.textContent + t.className.replace('af-tab', ''));
 const buttons = (root) => byClass(root, 'afw-btn').map((b) => b.textContent);
 const focused = (root) => byClass(root, 'afw-btn').filter((b) => b.className.includes('focus')).map((b) => b.textContent);
 const list = (name, kind) => ({ status: 200, body: JSON.stringify({ next_cursor: null, artworks: FX[name].body.artworks.map((a) => ({ ...a, ...(kind ? { kind } : {}) })) }) });
@@ -148,7 +155,7 @@ test('les rangées défilent vers le bas (transform), la rangée d’avant reste
   assert.equal(y(), 'translate3d(0,-740px,0)');
   key('up', 'up', 'up', 'up');
   assert.equal(y(), 'translate3d(0,0px,0)');
-  assert.equal(byClass(root, 'af-pill')[0].className, 'af-pill focus');
+  assert.deepEqual(tabs(root), ['Chez moi on focus', 'Explorer']);
 });
 
 test('Ma sélection : nombre connu seulement une fois la dernière page lue', () => {
@@ -173,49 +180,161 @@ test('Playlists : Découverte d’abord, « Pas encore prête » dit, « En cour
   assert.equal(text(root, 'af-mode'), 'Sur la Frame · playlist « fleurs » jusqu’à ' + hhmm(FX['state-playlist'].body.pause.until));
 });
 
-test('OK sur une playlist : sa fiche, rien d’envoyé ; « Lancer sur la Frame » : POST /show avec playlist, puis suivi', () => {
-  const { p, f, timers, root, key, top } = open({ routes: { 'GET /state': [rec('state'), rec('state-playlist')] } });
-  f.flush();
-  key('down', 'right', 'right', 'enter');
+// Ouvre la playlist « fleurs » (56 œuvres, trois pages).
+const flowers = (opts) => { const o = open(opts); o.f.flush(); o.key('down', 'right', 'right', 'enter'); o.f.flush(); return o; };
+const btns = (root) => byClass(root, 'afg-btn').map((b) => [b.textContent, b.className.includes('focus')]);
+const cell = (root) => byClass(root, 'vtile').filter((x) => x.className.includes('focus')).map((x) => byClass(x, 'vlabel')[0].textContent)[0];
+const pages = (f) => f.calls.filter((c) => /\/playlists\/[^/]+\/artworks/.test(c.url)).map((c) => c.url.replace(CFG.url + '/api/v1', ''));
+
+test('OK sur une playlist : ses œuvres en grille, rien d’envoyé ; « Lancer sur la Frame » a le focus : POST /show, puis suivi', () => {
+  const { p, f, timers, root, key, top } = flowers({ routes: { 'GET /state': [rec('state'), rec('state-playlist')] } });
+  const g = top().el;
   assert.notEqual(top(), p);
+  assert.deepEqual(pages(f), ['/playlists/pl-fleurs/artworks']);
   assert.equal(posts(f).length, 0);
-  assert.equal(text(top().el, 'afw-title'), 'fleurs');
-  assert.deepEqual(focused(top().el), ['Lancer sur la Frame']);
+  assert.equal(text(g, 'afg-title'), 'fleurs');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', true]]);
+  assert.equal(cell(g), undefined, 'aucune œuvre sous le focus');
+  assert.equal(byClass(g, 'vlabel')[0].textContent, 'Irises — Vincent van Gogh');
   key('enter');
   assert.match(posts(f)[0].url, /\/show$/);
   assert.deepEqual(body(posts(f)[0]), { tv: 'main', playlist: 'pl-fleurs', artMode: true });
   f.flush(); timers.run(); f.flush();
-  assert.equal(text(top().el, 'afw-msg'), 'Sur la Frame maintenant : playlist « fleurs »');
+  assert.equal(text(g, 'afg-msg'), 'Sur la Frame maintenant : playlist « fleurs »');
   key('back');
   assert.equal(activeRow(root), 'Playlists');
   assert.deepEqual(byClass(byClass(root, 'af-lists')[0], 'vbadge').map((b) => b.textContent), ['En cours']);
 });
 
-test('playlist pas prête : la fiche le dit, aucun bouton, OK n’envoie rien ; vidée entre-temps : refus dit en clair', () => {
-  const { f, key, top } = open({ routes: { 'POST /show': rec('show-empty-playlist') } });
-  f.flush();
-  key('down', 'right', 'right', 'right', 'enter');
-  assert.equal(text(top().el, 'afw-title'), 'Hiver');
-  assert.equal(text(top().el, 'afw-by'), 'Pas encore prête');
-  assert.deepEqual(buttons(top().el), []);
-  key('enter');
-  assert.equal(posts(f).length, 0);
-  key('back', 'left', 'enter', 'enter');
-  f.flush();
-  assert.equal(text(top().el, 'afw-msg'), 'Refusé : la playlist n’a aucune œuvre prête');
+test('grille : quatre œuvres par ligne ; Haut sur la première ligne rend le bouton', () => {
+  const { key, top } = flowers();
+  const g = top().el;
+  const at = byClass(g, 'vtile').slice(0, 5).map((x) => x.style.transform);
+  assert.deepEqual(at, [0, 430, 860, 1290].map((x) => `translate3d(${x}px,0px,0)`).concat('translate3d(0px,301px,0)'));
+  key('down');
+  assert.equal(cell(g), 'Irises — Vincent van Gogh');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', false]]);
+  key('right', 'right', 'right', 'right');
+  assert.equal(cell(g), 'Roses — Vincent van Gogh', 'bord droit');
+  key('down', 'up');
+  assert.equal(cell(g), 'Roses — Vincent van Gogh');
+  key('up');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', true]]);
 });
 
-test('fiche d’une playlist : vignette en blob:, libérée au retour', () => {
-  const { f, t, key, top } = open();
-  f.flush(); t.flush();
-  key('down', 'enter');
+test('grille : OK sur une œuvre ouvre sa fiche ; Retour rend la grille au même endroit, vignettes relues', () => {
+  const { f, t, key, top } = flowers();
+  const g = top(), y = () => byClass(g.el, 'vlayer')[0].style.transform;
+  key('down', 'down', 'down', 'down', 'right');
   t.flush();
-  const img = byClass(top().el, 'afw-img')[0], src = img.getAttribute('src'), revoked = [];
-  assert.match(src, /^blob:/);
-  globalThis.URL.revokeObjectURL = (u) => revoked.push(u);
+  const name = cell(g.el), scroll = y();
+  assert.notEqual(scroll, 'translate3d(0,0px,0)');
+  key('enter');
+  const fiche = top().el;
+  assert.equal(name.split(' — ')[0], text(fiche, 'afw-title'));
+  assert.equal(text(fiche, 'afw-sur'), 'fleurs');
+  assert.match(text(fiche, 'afw-hint') + byClass(fiche, 'afw-hint')[1].textContent, /Retour : la grille, au même endroit/);
+  assert.equal(byClass(g.el, 'vimg').filter((i) => i.getAttribute('src')).length, 0, 'recouverte : aucune image');
+  assert.equal(posts(f).length, 0);
+  key('right', 'back');
+  assert.equal(top(), g);
+  assert.deepEqual([cell(g.el), y()], [name, scroll]);
+  t.flush();
+  assert.ok(byClass(g.el, 'vimg').filter((i) => i.getAttribute('src')).length >= 12);
+  key('up');
+  assert.notEqual(cell(g.el), name, 'le focus est resté sur les œuvres');
+});
+
+test('longue playlist : une page à la fois en descendant, nombre dit à la fin, vignettes et tuiles bornées, tout libéré au retour', () => {
+  const live = new Set();
+  let n = 0;
+  const tiles = (cfg, url, cb) => { let on = true; pend.push(() => { if (on) { const b = 'blob:g' + (++n); live.add(b); cb(null, b); } }); return { abort() { on = false; } }; };
+  const pend = [], flush = () => pend.splice(0).forEach((x) => x());
+  globalThis.URL.revokeObjectURL = (u) => live.delete(u);
+  const { f, key, top } = flowers({ tiles });
+  const g = top().el;
+  flush();
+  assert.equal(pages(f).length, 1, 'une seule page à l’ouverture');
+  assert.equal(text(g, 'afg-note'), '');
+  let most = 0;
+  key('down');
+  for (let i = 0; i < 16; i++) { key('down'); f.flush(); flush(); most = Math.max(most, live.size); }
+  assert.deepEqual(pages(f), ['/playlists/pl-fleurs/artworks', '/playlists/pl-fleurs/artworks?cursor=aj-fleur-24', '/playlists/pl-fleurs/artworks?cursor=aj-fleur-48']);
+  assert.equal(text(g, 'afg-note'), '56 œuvres');
+  assert.ok(most <= 32, 'vignettes en mémoire : ' + most);
+  assert.ok(byClass(g, 'vtile').length <= 20, 'tuiles dans le DOM');
   key('back');
-  assert.deepEqual(revoked, [src]);
-  assert.equal(img.getAttribute('src'), null);
+  assert.equal([...live].length, 0, 'plus aucune adresse blob: (rangées comprises, relues ensuite)');
+});
+
+test('vignette encore en lecture quand le focus est déjà loin : lecture abandonnée', () => {
+  let aborted = 0;
+  const { f, key } = flowers({ tiles: () => ({ abort() { aborted++; } }) });
+  aborted = 0;
+  key('down');
+  for (let i = 0; i < 6; i++) { key('down'); f.flush(); }
+  assert.ok(aborted >= 4, 'abandonnées : ' + aborted);
+});
+
+test('page suivante en échec : la grille reste, redemandée au déplacement suivant ; curseur refusé : reprise sans doublon', () => {
+  const pg = (name) => rec('playlist-artworks' + name);
+  const { f, key, top } = flowers({ routes: { 'GET /playlist-artworks': [pg(''), { status: 0, body: '' }, rec('artworks-bad-cursor'), pg(''), pg('-2'), pg('-3')] } });
+  const g = top().el;
+  key('down', 'down', 'down', 'down');
+  f.flush();
+  assert.equal(pages(f).length, 2);
+  for (let i = 0; i < 20; i++) { key('down'); f.flush(); }
+  assert.equal(pages(f).length, 6);
+  assert.equal(text(g, 'afg-note'), '56 œuvres');
+});
+
+test('playlist pas prête : la grille le dit, aucun bouton ; vide : dit aussi ; introuvable : dit, le bouton reste', () => {
+  const none = { status: 200, body: '{"artworks":[],"next_cursor":null}' };
+  const { f, key, top } = open({ routes: { 'GET /playlist-artworks': [none, { status: 404, body: '{"status":"unknown-playlist"}' }], 'POST /show': rec('show-empty-playlist') } });
+  f.flush();
+  key('down', 'right', 'right', 'right', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-title'), 'Hiver');
+  assert.equal(text(top().el, 'afg-note'), 'Pas encore prête');
+  assert.equal(text(top().el, 'afg-empty'), 'Aucune œuvre dans cette playlist');
+  assert.deepEqual(btns(top().el), []);
+  key('enter', 'up', 'down', 'enter');
+  assert.equal(posts(f).length, 0);
+  key('back', 'left', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-empty'), 'playlist introuvable');
+  key('down', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-msg'), 'Refusé : la playlist n’a aucune œuvre prête');
+});
+
+test('pas prête mais avec des œuvres : le focus va droit à la première', () => {
+  const { f, key, top } = open();
+  f.flush();
+  key('down', 'right', 'right', 'right', 'enter');
+  f.flush();
+  assert.equal(cell(top().el), 'Irises — Vincent van Gogh');
+  key('up');
+  assert.equal(cell(top().el), 'Irises — Vincent van Gogh');
+});
+
+test('écartée ou gardée depuis la grille : la grille et « Chez moi » suivent', () => {
+  const two = list('artworks-discovery', 'discovery');
+  const { f, root, key, top } = open({ routes: { ...FOUND, 'GET /playlist-artworks': two } });
+  f.flush();
+  key('down', 'enter');
+  f.flush();
+  const g = top().el;
+  assert.equal(text(g, 'afg-note'), 'Proche de vos goûts · 2 œuvres');
+  key('down', 'enter', 'down', 'down', 'down', 'enter');
+  f.flush();
+  key('down', 'enter');
+  f.flush();
+  key('back');
+  assert.equal(text(g, 'afg-note'), 'Proche de vos goûts · 1 œuvre');
+  key('back');
+  assert.deepEqual(labels(root, 'af-mine').sort(), ['Blue', 'Red', 'Street in Røros in Winter']);
+  assert.deepEqual(titles(root), ['Ma sélection', 'Playlists', 'Écrans']);
 });
 
 test('Garder : l’œuvre passe des Découvertes en tête de Ma sélection, sans relire les listes ni bouger sous la fiche', () => {
@@ -276,7 +395,7 @@ test('radio en cours : « Plus comme « … » » et l’heure de fin en tête ;
   f.flush();
   assert.equal(text(root, 'af-now'), 'Plus comme « Irises »');
   assert.equal(text(root, 'af-mode'), 'Sur la Frame · jusqu’à ' + hhmm(FX['state-radio'].body.radio.until));
-  key('up', 'enter');
+  key('up', 'right', 'right', 'enter');
   assert.match(posts(f)[0].url, /\/resume$/);
   f.flush();
   assert.equal(text(root, 'af-now'), 'Blue');
@@ -516,11 +635,14 @@ test('sans bascule en mode Art (artMode faux) : rien de plus envoyé, « s’aff
   assert.equal(text(top().el, 'afw-msg'), 'S’affichera en mode Art : « Blue »');
 });
 
-test('« Revenir à l’automatique » : Haut puis OK, POST /resume, le programme reprend', () => {
+test('« Revenir à l’automatique » : Haut, Droite deux fois puis OK, POST /resume, le programme reprend', () => {
   const { p, f, root } = open({ routes: { 'GET /state': [rec('state-held'), rec('state')] } });
   f.flush();
   assert.match(text(root, 'af-mode'), /choisi à la main jusqu’à/);
   p.onKey('up');
+  p.onKey('right');
+  p.onKey('right');
+  p.onKey('right');
   assert.equal(byClass(root, 'af-pill')[0].className, 'af-pill focus');
   p.onKey('enter');
   const r = f.calls[OPEN];
@@ -611,3 +733,252 @@ function stateOf(name) {
   return { tv: j.tv, power: j.power, artMode: j.art_mode, checkedAt: j.checked_at, screen: j.screen,
     radio: null, playlist: null, artwork: j.artwork && { id: j.artwork.id, title: j.artwork.title, artist: '', tileUrl: '' }, pause: j.pause, artworkOfDay: null };
 }
+
+// --- Explorer, contre la maquette de l'API : mêmes réponses que l'aperçu.
+const AFTOKEN = 'maquette-apercu';
+function mockHttp(over) {
+  const api = createArtframesMock(), calls = [], pending = [];
+  const http = (req, cb) => {
+    calls.push(req);
+    const path = req.url.replace('http://af.test:8765', '');
+    const special = over && over(req, path);
+    const [status, out] = special || api(req.method, '/__artframes' + path, req.headers.Authorization, req.body);
+    let live = true;
+    pending.push(() => { if (live) cb(null, { status, body: JSON.stringify(out) }); });
+    return { abort() { live = false; } };
+  };
+  return { http, calls, flush: () => { while (pending.length) pending.splice(0).forEach((f) => f()); } };
+}
+const paths = (f, re) => f.calls.map((c) => c.method + ' ' + decodeURIComponent(c.url.replace('http://af.test:8765/api/v1', ''))).filter((x) => re.test(x));
+function explore(opts = {}) {
+  const o = open({ config: () => ({ url: CFG.url, token: AFTOKEN }), http: mockHttp(opts.over), ...opts });
+  o.f.flush();
+  o.key('up', 'right', 'enter');
+  o.f.flush();
+  return o;
+}
+const expl = (root) => byClass(root, 'af-exp')[0];
+const row = (root, cls) => byClass(expl(root), 'af-' + cls)[0];
+const lines = (g) => byClass(g, 'afm')[0] && byClass(byClass(g, 'afm')[0], 'vtile')
+  .map((x) => [Number(/,(\d+)px,0\)$/.exec(x.style.transform)[1]), byClass(x, 'vlabel')[0].textContent, byClass(x, 'vbadge')[0].textContent.replace(/\u00a0/g, ''), x.className])
+  .sort((a, b) => a[0] - b[0]).map((x) => x.slice(1));
+const gridButtons = (g) => byClass(g, 'afg-btn').map((b) => b.textContent + b.className.replace('afg-btn', ''));
+const total = (g) => Number(text(g, 'afg-note').replace(/\D/g, ''));
+
+test('Explorer : rien n’est chargé avant l’ouverture de l’onglet, puis quatre rangées avec nombre et vignette', () => {
+  let asked = 0, ready;
+  const o = open({ config: () => ({ url: CFG.url, token: AFTOKEN }), http: mockHttp(), explorer: { get: (ok) => { asked++; ready = ok; } } });
+  o.f.flush(); o.t.flush();
+  assert.deepEqual(tabs(o.root), ['Chez moi on', 'Explorer']);
+  o.key('up', 'right');
+  assert.deepEqual(tabs(o.root), ['Chez moi on', 'Explorer focus'], 'le focus seul n’ouvre rien');
+  assert.equal(asked, 0);
+  assert.equal(paths(o.f, /explorer/).length, 0);
+  o.key('enter');
+  assert.equal(asked, 1);
+  ready(X);
+  o.f.flush(); o.t.flush();
+  assert.deepEqual(paths(o.f, /explorer/), ['GET /explorer']);
+  assert.deepEqual(tabs(o.root), ['Chez moi', 'Explorer on']);
+  assert.equal(byClass(o.root, 'af-home')[0].style.display, 'none');
+  assert.equal(byClass(byClass(o.root, 'af-home')[0], 'vimg').filter((i) => i.getAttribute('src')).length, 0, 'Chez moi : images libérées');
+  assert.deepEqual(byClass(expl(o.root), 'af-t').map((x) => x.textContent + ' ' + byClass(x, 'af-n')[0].textContent), ['Thèmes 6', 'Genres 5', 'Musées 4', 'Époques 7']);
+  assert.equal(byClass(row(o.root, 'genre'), 'vlabel')[0].textContent, 'Paysages');
+  assert.equal(byClass(row(o.root, 'genre'), 'vsub')[0].textContent, '5\u00a0212 œuvres');
+  assert.match(byClass(row(o.root, 'genre'), 'vimg')[0].getAttribute('src'), /^blob:/);
+  o.key('up', 'left', 'enter');
+  assert.deepEqual(tabs(o.root), ['Chez moi on', 'Explorer']);
+  o.key('up', 'right', 'enter');
+  assert.equal(paths(o.f, /explorer/).length, 1, 'déjà là : pas relu');
+});
+
+test('Explorer : chunk en échec, puis Art Frames sans Explorer, puis catalogue vide : dit, et réessayé en rouvrant l’onglet', () => {
+  const o = open({ explorer: { get: (ok, fail) => fail(new Error('x')) } });
+  o.f.flush();
+  o.key('up', 'right', 'enter');
+  assert.equal(text(o.root, 'af-msg'), 'Explorer : chargement impossible');
+  assert.deepEqual(tabs(o.root), ['Chez moi on', 'Explorer focus']);
+  const answers = [[404, { status: 'not-found' }], [200, FX['explorer-empty'].body]];
+  const e = explore({ over: (req, p) => (p === '/api/v1/explorer' ? answers.shift() : null) });
+  const said = () => byClass(row(e.root, 'theme'), 'af-empty')[0].textContent;
+  assert.equal(said(), 'Cet Art Frames n’a pas encore Explorer : il faut le mettre à jour');
+  e.key('enter', 'down', 'up', 'enter');
+  e.f.flush();
+  assert.equal(said(), 'Explorer n’a encore aucune œuvre à proposer');
+  e.key('up', 'enter');
+  e.f.flush();
+  assert.equal(said(), '');
+  assert.deepEqual(byClass(expl(e.root), 'af-row').map((r) => r.style.display), ['', '', '', '']);
+});
+
+test('d’Explorer à une œuvre affichée, sans rien taper : téléchargement dit, œuvre pas gardée ; puis Garder la met dans Ma sélection', () => {
+  const { p, f, timers, root, key, top } = explore();
+  key('enter');
+  f.flush();
+  const g = top().el;
+  assert.equal(text(g, 'afg-title'), 'Neige et hiver');
+  assert.equal(total(g), 2370, 'total connu dès la première page');
+  assert.deepEqual(gridButtons(g), ['Époque : Toutes', 'Genre : Tous', 'Musée : Tous']);
+  assert.equal(cell(g), 'Street in Røros in Winter — Harald Sohlberg', 'le focus est sur la première œuvre');
+  key('enter');
+  const fiche = top().el;
+  assert.equal(text(fiche, 'afw-sur'), 'Neige et hiver');
+  assert.deepEqual(buttons(fiche), ['Afficher sur la Frame', 'Garder dans Ma sélection', 'Plus comme celle-ci']);
+  key('enter');
+  assert.deepEqual(body(posts(f)[0]), { tv: 'main', work: 'commons:1000', artMode: true });
+  const wait = 'Téléchargement de « Street in Røros in Winter » depuis le musée, quelques secondes…';
+  assert.equal(text(fiche, 'afw-msg'), wait);
+  f.flush(); timers.run(); f.flush();
+  assert.equal(text(fiche, 'afw-msg'), wait, 'encore en cours');
+  timers.run(); f.flush(); timers.run(); f.flush();
+  assert.equal(text(fiche, 'afw-msg'), 'Sur la Frame maintenant : « Street in Røros in Winter »');
+  assert.equal(paths(f, /keep/).length, 0);
+  assert.ok(buttons(fiche).includes('Garder dans Ma sélection'), 'affichée, pas gardée');
+  assert.ok(!buttons(fiche).includes('Ne plus montrer'));
+  key('down', 'enter');
+  assert.match(posts(f)[1].url, /\/explorer\/keep$/);
+  assert.deepEqual(body(posts(f)[1]), { work: 'commons:1000' });
+  assert.equal(text(fiche, 'afw-msg'), 'Ajout à Ma sélection : « Street in Røros in Winter »…', 'déjà téléchargée');
+  f.flush(); timers.run(); f.flush();
+  assert.equal(text(fiche, 'afw-msg'), 'Dans Ma sélection : « Street in Røros in Winter »');
+  assert.deepEqual(buttons(fiche), ['Afficher sur la Frame', 'Plus comme celle-ci']);
+  key('back', 'enter');
+  assert.deepEqual(buttons(top().el), ['Afficher sur la Frame', 'Plus comme celle-ci'], 'rouverte : toujours gardée');
+  key('back', 'back');
+  assert.equal(top(), p);
+  assert.deepEqual(tabs(root), ['Chez moi', 'Explorer on']);
+  key('up', 'left', 'enter');
+  const mine = byClass(byClass(root, 'af-mine')[0], 'vlabel').map((l) => l.textContent);
+  assert.equal(mine.filter((x) => x === 'Street in Røros in Winter').length, 1);
+});
+
+test('Afficher seulement : l’œuvre n’entre pas dans Ma sélection', () => {
+  const { f, timers, root, key } = explore();
+  key('enter'); f.flush();
+  key('enter', 'enter'); f.flush();
+  for (let i = 0; i < 3; i++) { timers.run(); f.flush(); }
+  key('back', 'back', 'up', 'left', 'enter');
+  assert.equal(text(root, 'af-now'), 'Street in Røros in Winter — Harald Sohlberg');
+  assert.ok(!byClass(byClass(root, 'af-mine')[0], 'vlabel').some((l) => /Røros/.test(l.textContent)));
+});
+
+test('Garder une œuvre jamais téléchargée, fiche quittée avant la fin : gardée quand même ; musée en panne : dit, on peut réessayer', () => {
+  let broken = true;
+  const { f, timers, root, key, top } = explore({ over: (req, p) => (broken && /\/jobs\//.test(p) ? [200, FX['job-museum-failed'].body] : null) });
+  key('enter'); f.flush();
+  key('enter', 'down', 'enter'); f.flush();
+  timers.run(); f.flush();
+  assert.equal(text(top().el, 'afw-msg'), 'Refusé : un musée n’a pas répondu, réessayer dans quelques minutes');
+  assert.ok(buttons(top().el).includes('Garder dans Ma sélection'));
+  broken = false;
+  key('enter');
+  assert.match(text(top().el, 'afw-msg'), /^Téléchargement de .* quelques secondes…$/);
+  f.flush();
+  key('back', 'back', 'up', 'left', 'enter');
+  for (let i = 0; i < 3; i++) { timers.run(); f.flush(); }
+  assert.equal(text(root, 'af-msg'), 'Dans Ma sélection : « Street in Røros in Winter »');
+  assert.ok(byClass(byClass(root, 'af-mine')[0], 'vlabel').some((l) => l.textContent === 'Street in Røros in Winter'));
+});
+
+test('Plus comme celle-ci sur une œuvre d’Explorer : POST /radio avec work', () => {
+  const { f, key } = explore();
+  key('enter'); f.flush();
+  key('enter', 'down', 'down', 'enter');
+  assert.deepEqual(body(posts(f)[0]), { tv: 'main', work: 'commons:1000', artMode: true });
+});
+
+test('filtres : « Toutes » d’abord avec les nombres, ils se cumulent, le nombre d’œuvres suit, le bouton actif est doré', () => {
+  const { f, t, key, top } = explore();
+  key('enter'); f.flush(); t.flush();
+  const g = top().el;
+  key('down', 'down', 'up', 'up', 'up', 'enter');
+  assert.equal(text(g, 'afm-title'), 'Époque');
+  assert.equal(text(g, 'afm-msg'), 'Chargement…');
+  f.flush();
+  assert.deepEqual(lines(g).map((l) => l.slice(0, 2)), [['Toutes', '2370'], ['1600 – 1699', '474'], ['1870 – 1914', '1896']]);
+  assert.match(lines(g)[0][2], /sel/, 'le choix en cours est marqué');
+  const n = paths(f, /works/).length;
+  key('down', 'down', 'enter');
+  assert.equal(byClass(g, 'afm').length, 0, 'liste refermée');
+  f.flush();
+  assert.equal(paths(f, /works/).length, n + 1);
+  assert.equal(paths(f, /works/).pop(), 'GET /explorer/works?theme=winter&epoch=1870-1914');
+  assert.equal(total(g), 1896);
+  assert.deepEqual(gridButtons(g), ['Époque : 1870 – 1914 on focus', 'Genre : Tous', 'Musée : Tous']);
+  key('right', 'enter'); f.flush();
+  assert.deepEqual(lines(g).map((l) => l.slice(0, 2)), [['Tous', '1896'], ['Paysages', '948'], ['Villes et monuments', '948'], ['Animaux', '474']]);
+  key('down', 'enter'); f.flush();
+  assert.equal(total(g), 948);
+  assert.deepEqual(gridButtons(g), ['Époque : 1870 – 1914 on', 'Genre : Paysages on focus', 'Musée : Tous']);
+  // Retour ferme la liste sans rien changer ; « Toutes » enlève le filtre.
+  const before = paths(f, /works/).length;
+  key('left', 'enter'); f.flush();
+  assert.match(lines(g).find((l) => l[0] === '1870 – 1914')[2], /sel focus|focus sel/, 'ouverte sur le choix en cours');
+  key('back');
+  assert.equal(top().el, g);
+  assert.equal(byClass(g, 'afm').length, 0);
+  key('enter');
+  assert.equal(paths(f, /filters/).length, 3, 'mêmes filtres : pas relu');
+  key('enter');
+  assert.equal(paths(f, /works/).length, before, 'même valeur : rien à relire');
+  key('enter', 'up', 'up', 'up', 'enter'); f.flush();
+  assert.equal(paths(f, /works/).pop(), 'GET /explorer/works?theme=winter&genre=landscapes');
+  assert.deepEqual(gridButtons(g), ['Époque : Toutes focus', 'Genre : Paysages on', 'Musée : Tous']);
+});
+
+test('ouverte depuis une époque : les autres filtres sont Genre, Musée et Thème ; filtres en échec : dit', () => {
+  const { f, key, top } = explore({ over: (req, p) => (/filters/.test(p) ? [503, FX['unreadable-catalogue'].body] : null) });
+  key('down', 'down', 'down', 'right', 'enter'); f.flush();
+  assert.equal(text(top().el, 'afg-title'), '1400 – 1599');
+  assert.deepEqual(gridButtons(top().el), ['Genre : Tous', 'Musée : Tous', 'Thème : Tous']);
+  key('up', 'enter'); f.flush();
+  assert.equal(text(top().el, 'afm-msg'), 'le catalogue d’Explorer est illisible pour l’instant');
+  key('enter', 'down', 'back');
+  assert.equal(byClass(top().el, 'afm').length, 0);
+});
+
+test('filtre changé pendant une lecture : la page de l’ancien filtre n’entre pas dans la grille', () => {
+  const { f, key, top } = explore();
+  key('enter'); f.flush();
+  key('up', 'enter'); f.flush();
+  key('down', 'back');
+  key('down', 'down', 'up', 'up');   // demande la page suivante, laissée en attente
+  assert.match(paths(f, /works/).pop(), /cursor=24$/);
+  key('enter', 'down', 'enter');
+  f.flush();
+  assert.equal(total(top().el), 474);
+  key('down');
+  assert.equal(cell(top().el), 'Winter Landscape with Skaters — Hendrick Avercamp');
+});
+
+test('Paysages, 5212 œuvres, Bas tenu : tuiles et vignettes bornées, une page à la fois ; Retour : fiche, grille au même endroit, Explorer, accueil', () => {
+  const live = new Set(), pend = [], flush = () => pend.splice(0).forEach((x) => x());
+  let n = 0;
+  const tiles = (cfg, url, cb) => { let on = true; pend.push(() => { if (on) { const b = 'blob:x' + (++n); live.add(b); cb(null, b); } }); return { abort() { on = false; } }; };
+  globalThis.URL.revokeObjectURL = (u) => live.delete(u);
+  const { p, f, root, key, top } = explore({ tiles });
+  key('down', 'enter');
+  f.flush(); flush();
+  const g = top();
+  let most = 0, nodes = 0;
+  for (let i = 0; i < 1400; i++) {
+    key('down'); f.flush(); flush();
+    most = Math.max(most, live.size); nodes = Math.max(nodes, all(g.el).length);
+  }
+  assert.ok(most <= 32, 'vignettes en mémoire : ' + most);
+  assert.ok(nodes <= 90, 'éléments à l’écran : ' + nodes);
+  assert.equal(paths(f, /explorer.works/).length, Math.ceil(5212 / 24), 'tout le genre, chaque page une fois');
+  key('up', 'up', 'left');
+  const y = () => byClass(g.el, 'vlayer')[0].style.transform, at = [cell(g.el), y()];
+  key('enter', 'back');
+  assert.equal(top(), g);
+  assert.deepEqual([cell(g.el), y()], at);
+  key('back');
+  assert.equal(top(), p);
+  assert.deepEqual(tabs(root), ['Chez moi', 'Explorer on']);
+  assert.equal(byClass(row(root, 'genre'), 'focus')[0].children[1].textContent, 'Paysages');
+  assert.equal(p.onKey('back'), false, 'Retour suivant : l’accueil');
+  p.destroy();
+  flush();
+  assert.equal(live.size, 0);
+});
