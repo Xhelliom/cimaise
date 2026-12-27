@@ -91,7 +91,17 @@ export function getState(http: Http, cfg: ArtFramesConfig | null, tv: string, cb
 // page. Un curseur dont l'œuvre a disparu (gardée, supprimée) est refusé (bad-cursor) : reprendre à la première page.
 export function listArtworks(http: Http, cfg: ArtFramesConfig | null, kind: ArtworkKind, cursor: string | null, cb: Callback<ArtworkPage>): Abortable {
   var q = (kind === 'discovery' ? '&kind=discovery' : '') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-  return call(http, cfg, 'GET', '/artworks' + (q ? '?' + q.slice(1) : ''), undefined, function (err, j) {
+  return artworkPage(http, cfg, '/artworks' + (q ? '?' + q.slice(1) : ''), kind, cb);
+}
+
+// GET /playlists/<id>/artworks?cursor= : les œuvres d'une playlist, dans son ordre, mêmes pages et même bad-cursor. Le contrat n'y
+// donne pas kind : il reste vide, on ne sait pas si l'œuvre est une découverte à garder ou à écarter.
+export function listPlaylistArtworks(http: Http, cfg: ArtFramesConfig | null, id: string, cursor: string | null, cb: Callback<ArtworkPage>): Abortable {
+  return artworkPage(http, cfg, '/playlists/' + encodeURIComponent(id) + '/artworks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), '', cb);
+}
+
+function artworkPage(http: Http, cfg: ArtFramesConfig | null, path: string, kind: Artwork['kind'], cb: Callback<ArtworkPage>): Abortable {
+  return call(http, cfg, 'GET', path, undefined, function (err, j) {
     if (err) return cb(err);
     if (!(j.artworks instanceof Array)) return cb(fail('format', 'liste d’œuvres illisible'));
     var out: Artwork[] = [];

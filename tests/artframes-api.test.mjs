@@ -139,6 +139,20 @@ test('découvertes et playlists : routes, kind, ready et vignette', async () => 
   assert.deepEqual(JSON.parse(s.calls[0].body), { tv: 'main', playlist: 'pl-fleurs' });
 });
 
+test('œuvres d’une playlist : route, curseur, kind inconnu, refus', async () => {
+  const h = one('playlist-artworks');
+  const [err, p] = await sync((cb) => api.listPlaylistArtworks(h, CFG, 'a/b', null, cb));
+  assert.equal(err, null);
+  assert.equal(h.calls[0].url, 'http://af.example.test:8765/api/v1/playlists/a%2Fb/artworks');
+  assert.deepEqual([p.artworks.length, p.nextCursor, p.artworks[0].kind], [24, 'aj-fleur-24', '']);
+  const h2 = one('playlist-artworks-3');
+  const [, last] = await sync((cb) => api.listPlaylistArtworks(h2, CFG, 'pl-fleurs', 'x+y', cb));
+  assert.match(h2.calls[0].url, /\/playlists\/pl-fleurs\/artworks\?cursor=x%2By$/);
+  assert.equal(last.nextCursor, null);
+  const [e] = await sync((cb) => api.listPlaylistArtworks(one('show-unknown-playlist'), CFG, 'x', null, cb));
+  assert.deepEqual([e.code, e.reason, e.message], ['not-found', 'unknown-playlist', 'playlist introuvable']);
+});
+
 test('garder, ne plus montrer, radio : routes, corps, tâches rendues ; 409 too-little-known rend le message d’Art Frames', async () => {
   const k = one('keep');
   assert.equal((await sync((cb) => api.keepArtwork(k, CFG, 'a b', cb)))[0], null);
@@ -332,6 +346,12 @@ test('maquette de l’aperçu : mêmes réponses enregistrées, jeton de maquett
   assert.equal(call('POST', '/api/v1/show', '{"playlist":"pl-fleurs"}')[0], 202);
   assert.deepEqual([state().radio, state().playlist.id], [null, 'pl-fleurs']);
   assert.deepEqual(call('POST', '/api/v1/show', '{"playlist":"pl-hiver"}'), [409, FX['show-empty-playlist'].body]);
+  for (const [q, name] of [['', ''], ['?cursor=aj-fleur-24', '-2'], ['?cursor=aj-fleur-48', '-3']]) {
+    assert.deepEqual(call('GET', '/api/v1/playlists/pl-fleurs/artworks' + q), [200, FX['playlist-artworks' + name].body]);
+  }
+  assert.equal(call('GET', '/api/v1/playlists/pl-fleurs/artworks?cursor=x')[0], 400);
+  assert.equal(call('GET', '/api/v1/playlists/x/artworks')[0], 404);
+  assert.deepEqual(call('GET', '/api/v1/playlists/discovery/artworks')[1].artworks.map((a) => a.id), ['aj-argenteuil'], 'gardée comprise, écartée partie');
   assert.equal(call('POST', '/api/v1/resume', '{}')[0], 200);
   assert.deepEqual(state(), FX.state.body, 'automatique');
   assert.equal(call('POST', '/api/v1/radio', JSON.stringify({ artwork: id }))[0], 409);

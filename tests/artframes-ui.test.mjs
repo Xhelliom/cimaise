@@ -1,4 +1,4 @@
-// Écran Art Frames (packages/artframes/src/ui/home.ts), fiches d'une œuvre (artwork.ts) et d'une playlist (playlist.ts) : en tête
+// Écran Art Frames (packages/artframes/src/ui/home.ts), fiche d'une œuvre (artwork.ts), grille d'une playlist (playlist.ts, grid.ts) : en tête
 // (radio comprise), rangées Ma sélection, Playlists, Découvertes et Écrans, OK = la fiche, puis afficher et suivi de la tâche,
 // Garder et Ne plus montrer sans recharger, « Revenir à l'automatique », Retour sans rien envoyer, vignettes en blob: libérées. Transport, vignettes,
 // minuteries et DOM factices, nourris des réponses enregistrées sur art-frames (mocks/artframes/api.json).
@@ -53,6 +53,7 @@ function fakeHttp(over = {}) {
     'GET /state': rec('state'), 'GET /artworks': rec('artworks'), 'GET /layouts': rec('layouts'),
     'GET /playlists': rec('playlists'), 'GET /discoveries': { status: 200, body: '{"artworks":[],"next_cursor":null}' },
     'POST /show': rec('show'), 'GET /jobs': rec('job-shown'), 'POST /resume': rec('resume'),
+    'GET /playlist-artworks': ({ url }) => rec('playlist-artworks' + ({ 'aj-fleur-24': '-2', 'aj-fleur-48': '-3' }[(url.split('cursor=')[1])] || '')),
     'POST /keep': rec('keep'), 'POST /hide': rec('hide'), 'POST /radio': rec('radio'), ...over
   };
   const http = (req, cb) => {
@@ -60,7 +61,7 @@ function fakeHttp(over = {}) {
     const path = req.url.replace(CFG.url + '/api/v1', '').replace(/[?/][^/]*$/, (m) => (m.charAt(0) === '?' ? '' : m));
     const act = /\/artworks\/[^/]+\/(keep|hide)$/.exec(req.url);
     const key = act ? req.method + ' /' + act[1] : req.method + ' ' + (path.startsWith('/jobs') ? '/jobs' : path.replace(/\?.*$/, ''));
-    let r = routes[/kind=discovery/.test(req.url) ? 'GET /discoveries' : key];
+    let r = routes[/kind=discovery/.test(req.url) ? 'GET /discoveries' : /\/playlists\/[^/]+\/artworks/.test(req.url) ? 'GET /playlist-artworks' : key];
     if (typeof r === 'function') r = r(req);
     if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];
     let live = true;
@@ -173,49 +174,161 @@ test('Playlists : Découverte d’abord, « Pas encore prête » dit, « En cour
   assert.equal(text(root, 'af-mode'), 'Sur la Frame · playlist « fleurs » jusqu’à ' + hhmm(FX['state-playlist'].body.pause.until));
 });
 
-test('OK sur une playlist : sa fiche, rien d’envoyé ; « Lancer sur la Frame » : POST /show avec playlist, puis suivi', () => {
-  const { p, f, timers, root, key, top } = open({ routes: { 'GET /state': [rec('state'), rec('state-playlist')] } });
-  f.flush();
-  key('down', 'right', 'right', 'enter');
+// Ouvre la playlist « fleurs » (56 œuvres, trois pages).
+const flowers = (opts) => { const o = open(opts); o.f.flush(); o.key('down', 'right', 'right', 'enter'); o.f.flush(); return o; };
+const btns = (root) => byClass(root, 'afg-btn').map((b) => [b.textContent, b.className.includes('focus')]);
+const cell = (root) => byClass(root, 'vtile').filter((x) => x.className.includes('focus')).map((x) => byClass(x, 'vlabel')[0].textContent)[0];
+const pages = (f) => f.calls.filter((c) => /\/playlists\/[^/]+\/artworks/.test(c.url)).map((c) => c.url.replace(CFG.url + '/api/v1', ''));
+
+test('OK sur une playlist : ses œuvres en grille, rien d’envoyé ; « Lancer sur la Frame » a le focus : POST /show, puis suivi', () => {
+  const { p, f, timers, root, key, top } = flowers({ routes: { 'GET /state': [rec('state'), rec('state-playlist')] } });
+  const g = top().el;
   assert.notEqual(top(), p);
+  assert.deepEqual(pages(f), ['/playlists/pl-fleurs/artworks']);
   assert.equal(posts(f).length, 0);
-  assert.equal(text(top().el, 'afw-title'), 'fleurs');
-  assert.deepEqual(focused(top().el), ['Lancer sur la Frame']);
+  assert.equal(text(g, 'afg-title'), 'fleurs');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', true]]);
+  assert.equal(cell(g), undefined, 'aucune œuvre sous le focus');
+  assert.equal(byClass(g, 'vlabel')[0].textContent, 'Irises — Vincent van Gogh');
   key('enter');
   assert.match(posts(f)[0].url, /\/show$/);
   assert.deepEqual(body(posts(f)[0]), { tv: 'main', playlist: 'pl-fleurs', artMode: true });
   f.flush(); timers.run(); f.flush();
-  assert.equal(text(top().el, 'afw-msg'), 'Sur la Frame maintenant : playlist « fleurs »');
+  assert.equal(text(g, 'afg-msg'), 'Sur la Frame maintenant : playlist « fleurs »');
   key('back');
   assert.equal(activeRow(root), 'Playlists');
   assert.deepEqual(byClass(byClass(root, 'af-lists')[0], 'vbadge').map((b) => b.textContent), ['En cours']);
 });
 
-test('playlist pas prête : la fiche le dit, aucun bouton, OK n’envoie rien ; vidée entre-temps : refus dit en clair', () => {
-  const { f, key, top } = open({ routes: { 'POST /show': rec('show-empty-playlist') } });
-  f.flush();
-  key('down', 'right', 'right', 'right', 'enter');
-  assert.equal(text(top().el, 'afw-title'), 'Hiver');
-  assert.equal(text(top().el, 'afw-by'), 'Pas encore prête');
-  assert.deepEqual(buttons(top().el), []);
-  key('enter');
-  assert.equal(posts(f).length, 0);
-  key('back', 'left', 'enter', 'enter');
-  f.flush();
-  assert.equal(text(top().el, 'afw-msg'), 'Refusé : la playlist n’a aucune œuvre prête');
+test('grille : quatre œuvres par ligne ; Haut sur la première ligne rend le bouton', () => {
+  const { key, top } = flowers();
+  const g = top().el;
+  const at = byClass(g, 'vtile').slice(0, 5).map((x) => x.style.transform);
+  assert.deepEqual(at, [0, 430, 860, 1290].map((x) => `translate3d(${x}px,0px,0)`).concat('translate3d(0px,301px,0)'));
+  key('down');
+  assert.equal(cell(g), 'Irises — Vincent van Gogh');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', false]]);
+  key('right', 'right', 'right', 'right');
+  assert.equal(cell(g), 'Roses — Vincent van Gogh', 'bord droit');
+  key('down', 'up');
+  assert.equal(cell(g), 'Roses — Vincent van Gogh');
+  key('up');
+  assert.deepEqual(btns(g), [['Lancer sur la Frame', true]]);
 });
 
-test('fiche d’une playlist : vignette en blob:, libérée au retour', () => {
-  const { f, t, key, top } = open();
-  f.flush(); t.flush();
-  key('down', 'enter');
+test('grille : OK sur une œuvre ouvre sa fiche ; Retour rend la grille au même endroit, vignettes relues', () => {
+  const { f, t, key, top } = flowers();
+  const g = top(), y = () => byClass(g.el, 'vlayer')[0].style.transform;
+  key('down', 'down', 'down', 'down', 'right');
   t.flush();
-  const img = byClass(top().el, 'afw-img')[0], src = img.getAttribute('src'), revoked = [];
-  assert.match(src, /^blob:/);
-  globalThis.URL.revokeObjectURL = (u) => revoked.push(u);
+  const name = cell(g.el), scroll = y();
+  assert.notEqual(scroll, 'translate3d(0,0px,0)');
+  key('enter');
+  const fiche = top().el;
+  assert.equal(name.split(' — ')[0], text(fiche, 'afw-title'));
+  assert.equal(text(fiche, 'afw-sur'), 'fleurs');
+  assert.match(text(fiche, 'afw-hint') + byClass(fiche, 'afw-hint')[1].textContent, /Retour : la grille, au même endroit/);
+  assert.equal(byClass(g.el, 'vimg').filter((i) => i.getAttribute('src')).length, 0, 'recouverte : aucune image');
+  assert.equal(posts(f).length, 0);
+  key('right', 'back');
+  assert.equal(top(), g);
+  assert.deepEqual([cell(g.el), y()], [name, scroll]);
+  t.flush();
+  assert.ok(byClass(g.el, 'vimg').filter((i) => i.getAttribute('src')).length >= 12);
+  key('up');
+  assert.notEqual(cell(g.el), name, 'le focus est resté sur les œuvres');
+});
+
+test('longue playlist : une page à la fois en descendant, nombre dit à la fin, vignettes et tuiles bornées, tout libéré au retour', () => {
+  const live = new Set();
+  let n = 0;
+  const tiles = (cfg, url, cb) => { let on = true; pend.push(() => { if (on) { const b = 'blob:g' + (++n); live.add(b); cb(null, b); } }); return { abort() { on = false; } }; };
+  const pend = [], flush = () => pend.splice(0).forEach((x) => x());
+  globalThis.URL.revokeObjectURL = (u) => live.delete(u);
+  const { f, key, top } = flowers({ tiles });
+  const g = top().el;
+  flush();
+  assert.equal(pages(f).length, 1, 'une seule page à l’ouverture');
+  assert.equal(text(g, 'afg-note'), '');
+  let most = 0;
+  key('down');
+  for (let i = 0; i < 16; i++) { key('down'); f.flush(); flush(); most = Math.max(most, live.size); }
+  assert.deepEqual(pages(f), ['/playlists/pl-fleurs/artworks', '/playlists/pl-fleurs/artworks?cursor=aj-fleur-24', '/playlists/pl-fleurs/artworks?cursor=aj-fleur-48']);
+  assert.equal(text(g, 'afg-note'), '56 œuvres');
+  assert.ok(most <= 32, 'vignettes en mémoire : ' + most);
+  assert.ok(byClass(g, 'vtile').length <= 20, 'tuiles dans le DOM');
   key('back');
-  assert.deepEqual(revoked, [src]);
-  assert.equal(img.getAttribute('src'), null);
+  assert.equal([...live].length, 0, 'plus aucune adresse blob: (rangées comprises, relues ensuite)');
+});
+
+test('vignette encore en lecture quand le focus est déjà loin : lecture abandonnée', () => {
+  let aborted = 0;
+  const { f, key } = flowers({ tiles: () => ({ abort() { aborted++; } }) });
+  aborted = 0;
+  key('down');
+  for (let i = 0; i < 6; i++) { key('down'); f.flush(); }
+  assert.ok(aborted >= 4, 'abandonnées : ' + aborted);
+});
+
+test('page suivante en échec : la grille reste, redemandée au déplacement suivant ; curseur refusé : reprise sans doublon', () => {
+  const pg = (name) => rec('playlist-artworks' + name);
+  const { f, key, top } = flowers({ routes: { 'GET /playlist-artworks': [pg(''), { status: 0, body: '' }, rec('artworks-bad-cursor'), pg(''), pg('-2'), pg('-3')] } });
+  const g = top().el;
+  key('down', 'down', 'down', 'down');
+  f.flush();
+  assert.equal(pages(f).length, 2);
+  for (let i = 0; i < 20; i++) { key('down'); f.flush(); }
+  assert.equal(pages(f).length, 6);
+  assert.equal(text(g, 'afg-note'), '56 œuvres');
+});
+
+test('playlist pas prête : la grille le dit, aucun bouton ; vide : dit aussi ; introuvable : dit, le bouton reste', () => {
+  const none = { status: 200, body: '{"artworks":[],"next_cursor":null}' };
+  const { f, key, top } = open({ routes: { 'GET /playlist-artworks': [none, { status: 404, body: '{"status":"unknown-playlist"}' }], 'POST /show': rec('show-empty-playlist') } });
+  f.flush();
+  key('down', 'right', 'right', 'right', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-title'), 'Hiver');
+  assert.equal(text(top().el, 'afg-note'), 'Pas encore prête');
+  assert.equal(text(top().el, 'afg-empty'), 'Aucune œuvre dans cette playlist');
+  assert.deepEqual(btns(top().el), []);
+  key('enter', 'up', 'down', 'enter');
+  assert.equal(posts(f).length, 0);
+  key('back', 'left', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-empty'), 'playlist introuvable');
+  key('down', 'enter');
+  f.flush();
+  assert.equal(text(top().el, 'afg-msg'), 'Refusé : la playlist n’a aucune œuvre prête');
+});
+
+test('pas prête mais avec des œuvres : le focus va droit à la première', () => {
+  const { f, key, top } = open();
+  f.flush();
+  key('down', 'right', 'right', 'right', 'enter');
+  f.flush();
+  assert.equal(cell(top().el), 'Irises — Vincent van Gogh');
+  key('up');
+  assert.equal(cell(top().el), 'Irises — Vincent van Gogh');
+});
+
+test('écartée ou gardée depuis la grille : la grille et « Chez moi » suivent', () => {
+  const two = list('artworks-discovery', 'discovery');
+  const { f, root, key, top } = open({ routes: { ...FOUND, 'GET /playlist-artworks': two } });
+  f.flush();
+  key('down', 'enter');
+  f.flush();
+  const g = top().el;
+  assert.equal(text(g, 'afg-note'), 'Proche de vos goûts · 2 œuvres');
+  key('down', 'enter', 'down', 'down', 'down', 'enter');
+  f.flush();
+  key('down', 'enter');
+  f.flush();
+  key('back');
+  assert.equal(text(g, 'afg-note'), 'Proche de vos goûts · 1 œuvre');
+  key('back');
+  assert.deepEqual(labels(root, 'af-mine').sort(), ['Blue', 'Red', 'Street in Røros in Winter']);
+  assert.deepEqual(titles(root), ['Ma sélection', 'Playlists', 'Écrans']);
 });
 
 test('Garder : l’œuvre passe des Découvertes en tête de Ma sélection, sans relire les listes ni bouger sous la fiche', () => {

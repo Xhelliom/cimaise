@@ -3,16 +3,19 @@ import { Key } from '../../../tv-core/src/keys';
 import { createRow, TileInfo, VirtualList } from '../../../tv-core/src/virtual/list';
 import { Abortable, ArtFramesConfig, Artwork, ArtworkKind, Http, Layout, Playlist, TvState } from '../api/types';
 import { getState, listArtworks, listLayouts, listPlaylists, resume, show } from '../api/client';
-import { revokeTile, TileLoader } from '../api/tile';
+import { TileLoader } from '../api/tile';
 import { ARTWORK_CSS, createArtworkPanel } from './artwork';
+import { GRID_CSS } from './grid';
 import { createPlaylistPanel, playlistNote } from './playlist';
 import { createTracker, errorText, REAL_TIMERS, Timers } from './job';
+import { createThumbs, Thumbs } from './thumbs';
+import { countText, createWorks, Works } from './works';
 
 // Écran Art Frames, « Chez moi » (maquette 1-chez-moi.png). En tête : ce que la Frame montre, ou la radio en cours, et la pastille
 // « Revenir à l'automatique » (POST /resume). Dessous, quatre rangées virtualisées qui défilent vers le bas : Ma sélection,
-// Playlists, Découvertes (cachée si vide), Écrans. OK sur une œuvre ou une playlist ouvre sa fiche, sans rien envoyer ; OK sur
-// un écran l'affiche aussitôt (POST /show puis suivi de la tâche, job.ts). Garder et Ne plus montrer (fiche) déplacent l'œuvre
-// ici, sans relire les listes.
+// Playlists, Découvertes (cachée si vide), Écrans. OK sur une œuvre ouvre sa fiche, sur une playlist la grille de ses œuvres,
+// sans rien envoyer ; OK sur un écran l'affiche aussitôt (POST /show puis suivi de la tâche, job.ts). Garder et Ne plus montrer
+// (fiche) déplacent l'œuvre ici, sans relire les listes.
 // Retour n'est pas consommé : le routeur dépile, rien n'est envoyé. Aucune minuterie hors du suivi d'une tâche.
 
 export interface ArtFramesArg {
@@ -87,19 +90,16 @@ export var CSS = ARTWORK_CSS +
   '.af-pics .vsub{position:absolute;left:20px;bottom:12px;width:440px;font-size:24px;line-height:32px;color:#d8cfc2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.af-scr .vlabel{position:absolute;left:0;top:0;width:360px;line-height:160px;text-align:center;font-size:36px;font-weight:500}' +
   '.af-box.on .vtile.focus{box-shadow:0 0 0 6px #f4eee4;z-index:1}' +
-  '.af .vbadge{position:absolute;left:14px;top:14px;height:36px;padding:0 16px;border-radius:18px;font-size:22px;font-weight:500;line-height:36px;background:#d6b679;color:#15120f}';
+  '.af .vbadge{position:absolute;left:14px;top:14px;height:36px;padding:0 16px;border-radius:18px;font-size:22px;font-weight:500;line-height:36px;background:#d6b679;color:#15120f}' +
+  GRID_CSS;
 
-// Rangée de l'écran. items est lu en direct ; url : la vignette d'un élément (vide : sans image).
+// Rangée de l'écran.
 interface Row {
   wrap: HTMLElement; box: HTMLElement; note: HTMLElement; empty: HTMLElement; list: VirtualList;
   hidden: boolean;
-  thumbs: { [url: string]: string }; loading: { [url: string]: Abortable }; binding: boolean;
-  url: (i: number) => string;
+  thumbs: Thumbs;
   key: (k: Key) => void;
 }
-
-// Liste d'œuvres paginée : Ma sélection ou Découvertes.
-interface Works { kind: ArtworkKind; items: Artwork[]; cursor: string | null; done: boolean; }
 
 export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   var doc = arg.doc || document, timers = arg.timers || REAL_TIMERS, tv = arg.tv || 'main';
@@ -122,14 +122,13 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   root.appendChild(view);
 
   var state: TvState | null = null;
-  var mine: Works = { kind: 'selection', items: [], cursor: null, done: false };
-  var found: Works = { kind: 'discovery', items: [], cursor: null, done: false };
+  var mine = loadWorks('selection'), found = loadWorks('discovery');
   var playlists: Playlist[] = [], screens: Layout[] = [];
   var settled: { [id: string]: boolean } = {};   // gardées ou écartées ici : une page demandée avant ne les ramène pas en Découvertes
   var kept: Artwork[] = [];                       // gardées pendant que la fiche est ouverte : déplacées à son retour
   var reqs: { [k: string]: Abortable | null } = {};
   var active: Row | null;    // null : pastille
-  var gone = false, held = false;
+  var held = false;
 
   function say(t: string): void { msg.textContent = t; }
 
@@ -138,36 +137,27 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   });
   tracker.listen(say);
 
-  // --- Vignettes : lues à la première demande d'une tuile posée (visible ou marge), jamais au-delà.
-  function thumb(row: Row, i: number): string | null {
-    var url = row.url(i), cfg = arg.config();
-    if (row.thumbs[url]) return row.thumbs[url];
-    if (held || gone || !url || row.loading[url] || !cfg) return null;
-    row.binding = true;
-    row.loading[url] = arg.tiles(cfg, url, function (err, u) {
-      delete row.loading[url];
-      if (err || !u) return;   // vignette absente : le titre reste sur la carte vide
-      if (gone || held) { revokeTile(u); return; }
-      row.thumbs[url] = u;
-      if (!row.binding) row.list.refresh();
+  function loadWorks(kind: ArtworkKind): Works {
+    var w: Works = createWorks({
+      load: function (cursor, cb) { return listArtworks(arg.http, arg.config(), kind, cursor, cb); },
+      ahead: AHEAD,
+      skip: function (a) { return kind === 'discovery' && !!settled[a.id]; },
+      changed: function () { paintWorks(w); },
+      failed: function (err) {
+        var row = w === mine ? mineRow : foundRow;
+        row.empty.textContent = errorText(err);
+        setHidden(row, false);
+      }
     });
-    row.binding = false;
-    return row.thumbs[url] || null;
+    return w;
   }
 
-  // Adresses blob: loin du focus, ou d'une œuvre partie, libérées (mémoire bornée quelle que soit la longueur de la rangée).
-  function prune(row: Row): void {
-    var f = row.list.focus.index, near: { [url: string]: boolean } = {};
-    for (var i = Math.max(0, f - KEEP); i <= f + KEEP && i < row.list.count; i++) near[row.url(i)] = true;
-    for (var u in row.thumbs) if (!near[u]) { revokeTile(row.thumbs[u]); delete row.thumbs[u]; }
-  }
+  // Vignettes loin du focus, ou d'une œuvre partie : libérées.
+  function prune(row: Row): void { row.thumbs.keep(row.list.focus.index - KEEP, row.list.focus.index + KEEP); }
 
   function dropThumbs(row: Row): void {
     row.list.release();
-    for (var k in row.loading) row.loading[k].abort();
-    row.loading = {};
-    for (var u in row.thumbs) revokeTile(row.thumbs[u]);
-    row.thumbs = {};
+    row.thumbs.hold();
   }
 
   // --- Rangées
@@ -182,12 +172,13 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     wrap.appendChild(empty);
     layer.appendChild(wrap);
     var row: Row = {
-      wrap: wrap, box: box, note: note, empty: empty, hidden: false, thumbs: {}, loading: {}, binding: false, url: url,
+      wrap: wrap, box: box, note: note, empty: empty, hidden: false,
+      thumbs: createThumbs({ tiles: arg.tiles, config: arg.config, url: url, loaded: function () { row.list.refresh(); } }),
       list: createRow({
         container: box, doc: doc, count: 0, itemW: w, itemH: h, gap: GAP, viewportW: 1800, viewportH: h,
         render: function (i) {
           var info = render(i);
-          if (info) info.image = thumb(row, i);
+          if (info) info.image = row.thumbs.get(i);
           return info;
         },
         onSelect: onSelect
@@ -203,7 +194,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
       return a ? { title: a.title || 'Sans titre', sub: a.artist, badge: a.id === shownArtwork() ? { text: 'Affichée', cls: 'on' } : null } : null;
     }, function (i) { if (w.items[i]) openArtwork(title, w, i); });
     var key = row.key;
-    row.key = function (k) { key(k); near(w, row.list.focus.index); };
+    row.key = function (k) { key(k); w.near(row.list.focus.index); };
     return row;
   }
 
@@ -216,7 +207,8 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     return p ? { title: p.name, sub: playlistNote(p), badge: state && state.playlist && state.playlist.id === p.id ? { text: 'En cours', cls: 'on' } : null } : null;
   }, function (i) {
     if (playlists[i]) arg.nav.push(createPlaylistPanel({
-      http: arg.http, tiles: arg.tiles, config: arg.config, artMode: arg.artMode, tv: tv, doc: doc, tracker: tracker, playlist: playlists[i]
+      http: arg.http, tiles: arg.tiles, config: arg.config, artMode: arg.artMode, tv: tv, doc: doc, timers: timers, tracker: tracker, nav: arg.nav,
+      playlist: playlists[i], kept: keptWork, hidden: hiddenWork
     }));
   });
   var foundRow = worksRow('Découvertes', 'af-found', found);
@@ -274,40 +266,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     prune(row);
     if (w === found) { row.empty.textContent = ''; setHidden(row, !n); return; }
     row.empty.textContent = n ? '' : 'Aucune œuvre dans « Ma sélection »';
-    // L'API ne donne pas de total : le nombre est connu une fois la dernière page lue.
-    row.note.textContent = w.done && n ? n + (n > 1 ? ' œuvres' : ' œuvre') : '';
-  }
-
-  function near(w: Works, i: number): void { if (i >= w.items.length - AHEAD) more(w); }
-
-  function more(w: Works): void {
-    if (reqs[w.kind] || w.done) return;
-    var from = w.cursor;
-    reqs[w.kind] = listArtworks(arg.http, arg.config(), w.kind, from, function (err, p) {
-      reqs[w.kind] = null;
-      if (gone) return;
-      // L'œuvre du curseur est partie (gardée ou écartée) : reprise à la première page, les œuvres déjà là sont sautées.
-      if (err && err.reason === 'bad-cursor' && from) { w.cursor = null; more(w); return; }
-      if (err || !p) {
-        if (w.items.length) return;   // la rangée reste ; la page sera redemandée au prochain déplacement
-        var row = w === mine ? mineRow : foundRow;
-        row.empty.textContent = errorText(err!);
-        setHidden(row, false);
-        return;
-      }
-      var have: { [id: string]: boolean } = {}, added = 0, i: number;
-      for (i = 0; i < w.items.length; i++) have[w.items[i].id] = true;
-      for (i = 0; i < p.artworks.length; i++) {
-        var a = p.artworks[i];
-        if (have[a.id] || (w === found && settled[a.id])) continue;
-        w.items.push(a);
-        added++;
-      }
-      w.cursor = p.nextCursor;
-      w.done = !p.nextCursor;
-      paintWorks(w);
-      if (!added) more(w);
-    });
+    row.note.textContent = countText(w);
   }
 
   function loadPlaylists(): void {
@@ -343,26 +302,22 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
         title: title,
         count: function () { return w.items.length; },
         get: function (k) { return w.items[k] || null; },
-        near: function (k) { near(w, k); },
-        // La liste ne bouge pas sous la fiche ouverte (Gauche et Droite) : l'œuvre change de rangée au retour.
-        kept: function (a) { settled[a.id] = true; kept.push(a); if (!held) moveKept(); },
-        hidden: function (id) { settled[id] = true; remove(mine, id); remove(found, id); }
+        near: w.near,
+        kept: keptWork,
+        hidden: hiddenWork
       }
     }));
   }
 
-  function indexOf(w: Works, id: string): number {
-    for (var i = 0; i < w.items.length; i++) if (w.items[i].id === id) return i;
-    return -1;
-  }
+  // La liste ne bouge pas sous la fiche ouverte (Gauche et Droite) : l'œuvre change de rangée au retour.
+  function keptWork(a: Artwork): void { settled[a.id] = true; kept.push(a); if (!held) moveKept(); }
+  function hiddenWork(id: string): void { settled[id] = true; remove(mine, id); remove(found, id); }
 
   function remove(w: Works, id: string): void {
-    var i = indexOf(w, id), list = (w === mine ? mineRow : foundRow).list, f = list.focus.index;
+    var list = (w === mine ? mineRow : foundRow).list, f = list.focus.index, i = w.remove(id);
     if (i < 0) return;
-    w.items.splice(i, 1);
-    paintWorks(w);
     if (i < f) list.setFocus(f - 1);
-    near(w, list.focus.index);
+    w.near(list.focus.index);
   }
 
   // Gardées : retirées des Découvertes, en tête de Ma sélection (la plus récente d'abord), dont le focus reste sur la même œuvre.
@@ -371,7 +326,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     kept = [];
     for (var i = 0; i < ks.length; i++) {
       remove(found, ks[i].id);
-      if (indexOf(mine, ks[i].id) >= 0) continue;
+      if (mine.indexOf(ks[i].id) >= 0) continue;
       var f = mine.items.length ? list.focus.index + 1 : 0;
       mine.items.unshift(ks[i]);
       paintWorks(mine);
@@ -396,9 +351,9 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
 
   paint();
   loadState();
-  more(mine);
+  mine.more();
   loadPlaylists();
-  more(found);
+  found.more();
   loadScreens();
 
   return {
@@ -423,12 +378,13 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
       tracker.listen(say);
       say(tracker.text());
       moveKept();
-      for (var i = 0; i < rows.length; i++) { rows[i].list.refresh(); rows[i].list.restore(); }
+      for (var i = 0; i < rows.length; i++) { rows[i].thumbs.resume(); rows[i].list.refresh(); rows[i].list.restore(); }
     },
     // Retour : requêtes de lecture et suivi abandonnés ; une demande déjà envoyée suit son cours côté Art Frames.
     destroy: function () {
-      gone = true;
       tracker.destroy();
+      mine.abort();
+      found.abort();
       for (var k in reqs) if (reqs[k]) reqs[k]!.abort();
       for (var i = 0; i < rows.length; i++) dropThumbs(rows[i]);
     }
