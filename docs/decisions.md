@@ -1339,3 +1339,24 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Coût.** `app.js` 49 909 → 49 968 o (+59 o, routeur passé au module). `artframes.js` 29,4 Ko, toujours chargé à la première
   ouverture. `app.css` inchangé ; aucune dépendance ; aucune minuterie hors suivi et changement d'œuvre.
 - **Non fait.** Essai sur la Frame.
+
+## 2026-12-27 — Art Frames : l'écran « Chez moi », avec Playlists et Découvertes
+
+- **Quoi.** `packages/artframes/src/ui/home.ts` refait d'après 1-chez-moi.png : quatre rangées virtualisées, Ma sélection,
+  Playlists, Découvertes (cachée si vide), Écrans. Elles défilent d'un bloc (`transform`), la rangée d'avant restant au-dessus de
+  la rangée active. Pas d'onglets : Explorer arrive au lot suivant ; leur place sert aux messages de suivi en attendant.
+- **En-tête.** Œuvre ou écran, puis pourquoi et jusqu'à quand. Radio en cours : son nom tel qu'Art Frames le donne (« Plus comme
+  « … » », dans la langue du foyer) et l'heure de fin. L'œuvre du jour n'y est plus (absente de la maquette).
+- **Playlist** (`ui/playlist.ts`) : OK ouvre une fiche simple, « Lancer sur la Frame » envoie `POST /show` avec `playlist`. `ready`
+  faux : elle le dit, sans bouton. Découverte cherche d'abord une œuvre : 120 relectures au plus, comme la radio.
+- **Garder** déplace l'œuvre en tête de Ma sélection **au retour de la fiche** : la liste ne bouge pas sous Gauche et Droite.
+  **Ne plus montrer** la retire aussitôt. Aucune liste n'est relue. Si le curseur de la page suivante pointait sur une œuvre
+  partie (`bad-cursor`), la lecture reprend à la première page et saute les œuvres déjà là.
+- **Écarts avec la maquette, faute de donnée dans l'API.** `/artworks` ne donne pas de total : le nombre d'œuvres de Ma sélection
+  s'affiche une fois la dernière page lue (tout de suite jusqu'à 24). `/playlists` ne donne pas de nombre : pas de « 5 œuvres ».
+- **`tv-core`.** `TileInfo.sub` : deuxième ligne d'une tuile, créée à la demande comme la pastille.
+- **Aperçu.** La maquette de l'API retient ce qu'on lui demande (`createArtframesMock`) ; playlists, radio et refus écrits d'après
+  `docs/api.md`, pas enregistrés.
+- **Coût.** `artframes.js` 29,4 → 35 Ko, toujours chargé à la première ouverture ; cinq lectures à l'ouverture au lieu de trois.
+  `app.js` 49 968 → 50 149 o. Aucune dépendance, aucune minuterie de plus.
+- **Non fait.** Essai sur la Frame et contre un vrai Art Frames.

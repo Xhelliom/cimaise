@@ -1,7 +1,7 @@
 import { Focus } from '../focus';
 import { Key } from '../keys';
 
-export interface TileInfo { title?: string; image?: string | null; selected?: boolean; done?: boolean; progress?: number; badge?: { text: string; cls: string } | null; }  // badge : pastille « vbadge » + cls posée sur la tuile, créée à la demande ; selected : classe « sel », marque permanente distincte du focus ; done : classe « done » (coche « vu ») ; progress (0 à 1) : fine barre en bas de la tuile
+export interface TileInfo { title?: string; sub?: string; image?: string | null; selected?: boolean; done?: boolean; progress?: number; badge?: { text: string; cls: string } | null; }  // sub : deuxième ligne « vsub », créée à la demande ; badge : pastille « vbadge » + cls posée sur la tuile, créée à la demande ; selected : classe « sel », marque permanente distincte du focus ; done : classe « done » (coche « vu ») ; progress (0 à 1) : fine barre en bas de la tuile
 
 export interface VirtualOptions {
   container: HTMLElement;
@@ -28,7 +28,7 @@ export interface VirtualOptions {
 // chaque glissement finisse avant le suivant (aucun retard cumulé, décalage visible ≤ 1 ligne = la marge).
 export var SLIDE_MS = 180;
 
-interface Tile { el: HTMLElement; img: HTMLImageElement; label: HTMLElement; bar: HTMLElement | null; badge: HTMLElement | null; index: number; src: boolean; }
+interface Tile { el: HTMLElement; img: HTMLImageElement; label: HTMLElement; bar: HTMLElement | null; badge: HTMLElement | null; sub: HTMLElement | null; index: number; src: boolean; }
 
 // Liste/grille virtualisée : au plus (lignes visibles, partielles comprises, + 2 × marge) × colonnes nœuds, tous
 // préalloués et recyclés. Le défilement est un seul transform sur la couche ; chaque tuile
@@ -87,7 +87,7 @@ export class VirtualList {
     label.className = 'vlabel';
     el.appendChild(img);
     el.appendChild(label);
-    return { el: el, img: img, label: label, bar: null, badge: null, index: -1, src: false };
+    return { el: el, img: img, label: label, bar: null, badge: null, sub: null, index: -1, src: false };
   }
 
   get count(): number { return this.o.count; }
@@ -192,6 +192,10 @@ export class VirtualList {
       if (!t.bar) { t.bar = this.doc.createElement('span'); t.bar.className = 'vbar'; t.el.appendChild(t.bar); }
       t.bar.style.transform = 'scaleX(' + info.progress + ')';
     } else if (t.bar) { t.el.removeChild(t.bar); t.bar = null; }
+    if (info && info.sub) {
+      if (!t.sub) { t.sub = this.doc.createElement('span'); t.sub.className = 'vsub'; t.el.appendChild(t.sub); }
+      t.sub.textContent = info.sub;
+    } else if (t.sub) { t.el.removeChild(t.sub); t.sub = null; }
     var b = info && info.badge;
     if (b) {
       if (!t.badge) { t.badge = this.doc.createElement('span'); t.el.appendChild(t.badge); }

@@ -15,6 +15,7 @@ export interface ArtworkSource {
   count(): number;
   get(i: number): Artwork | null;
   near(i: number): void;       // la fiche en est là : demander la page suivante si la fin approche
+  kept(a: Artwork): void;      // « Garder » accepté : l'œuvre est désormais dans « Ma sélection »
   hidden(id: string): void;    // « Ne plus montrer » accepté : retirer l'œuvre
 }
 
@@ -173,6 +174,7 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
       return keepArtwork(arg.http, arg.config(), a.id, function (err) {
         if (!err) {
           a.kind = 'selection';
+          src.kept(a);
           if (!gone && art === a) paintButtons();
         }
         done(err, null, undefined, 'Dans Ma sélection : ' + name(a));

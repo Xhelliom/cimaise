@@ -11,7 +11,12 @@
   "hide",
   "hide-on-screen",
   "radio",
-  "radio-too-little-known"
+  "radio-too-little-known",
+  "playlists",
+  "state-radio",
+  "state-playlist",
+  "show-empty-playlist",
+  "show-unknown-playlist"
  ],
  "ping": {
   "status": 200,
@@ -370,6 +375,131 @@
   "body": {
    "message": "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui ressemblent.",
    "status": "too-little-known"
+  }
+ },
+ "playlists": {
+  "status": 200,
+  "body": {
+   "playlists": [
+    {
+     "id": "discovery",
+     "name": "Découverte",
+     "ready": true,
+     "on": false,
+     "tile_url": "/api/v1/artworks/aj-roros/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-noel",
+     "name": "Noel",
+     "ready": true,
+     "on": true,
+     "tile_url": "/api/v1/artworks/aj-jardin/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-fleurs",
+     "name": "fleurs",
+     "ready": true,
+     "on": false,
+     "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0"
+    },
+    {
+     "id": "pl-hiver",
+     "name": "Hiver",
+     "ready": false,
+     "on": true,
+     "tile_url": null
+    }
+   ]
+  }
+ },
+ "state-radio": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "id": "aj-irises",
+    "title": "Irises",
+    "artist": "Vincent van Gogh",
+    "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+    "kind": "selection",
+    "reason": null
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T08:00:00+01:00",
+   "pause": {
+    "reason": "hold",
+    "until": "2026-12-27T18:00:00+01:00"
+   },
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   },
+   "playlist": null,
+   "radio": {
+    "name": "Plus comme « Irises »",
+    "until": "2026-12-27T18:00:00+01:00"
+   }
+  }
+ },
+ "state-playlist": {
+  "status": 200,
+  "body": {
+   "art_mode": true,
+   "artwork": {
+    "id": "aj-irises",
+    "title": "Irises",
+    "artist": "Vincent van Gogh",
+    "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+    "kind": "selection",
+    "reason": null
+   },
+   "artwork_of_day": {
+    "artist": "",
+    "id": "9fab9844-ce05-4476-90cb-de9e11d560f4",
+    "tile_url": "/api/v1/artworks/9fab9844-ce05-4476-90cb-de9e11d560f4/tile.jpg?v=0",
+    "title": "Blue"
+   },
+   "checked_at": "2026-12-05T08:00:00+01:00",
+   "pause": {
+    "reason": "hold",
+    "until": "2026-12-27T18:00:00+01:00"
+   },
+   "power": "on",
+   "screen": {
+    "id": "artwork",
+    "name": "Artwork"
+   },
+   "tv": {
+    "id": "main",
+    "name": "Frame 1"
+   },
+   "playlist": {
+    "id": "pl-fleurs",
+    "name": "fleurs"
+   },
+   "radio": null
+  }
+ },
+ "show-empty-playlist": {
+  "status": 409,
+  "body": {
+   "status": "empty-playlist"
+  }
+ },
+ "show-unknown-playlist": {
+  "status": 404,
+  "body": {
+   "status": "unknown-playlist"
   }
  }
 }

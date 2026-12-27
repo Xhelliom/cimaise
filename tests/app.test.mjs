@@ -165,11 +165,11 @@ test('Art Frames configuré : tuile ajoutée, chunk et requêtes à la première
   assert.deepEqual(a.loaded, ['artframes.js']);
   await a.tick();
   assert.equal(find(a.root, 'af').length, 1, 'écran Art Frames sans recharger l’app');
-  assert.deepEqual(find(a.root, 'af-t').map((t) => t.textContent), ['Ma sélection', 'Écrans']);
-  assert.equal(a.xhr(), 3, 'état, Ma sélection, écrans');
+  assert.deepEqual(find(a.root, 'af-t').map((t) => t.textContent), ['Ma sélection', 'Playlists', 'Découvertes', 'Écrans'], 'Découvertes : dans le DOM, cachée tant qu’elle est vide');
+  assert.equal(a.xhr(), 5, 'état, Ma sélection, playlists, découvertes, écrans');
   a.key(BACK);
   assert.equal(find(a.root, 'home').length, 1);
-  assert.equal(a.xhr(), 3, 'Retour : rien envoyé');
+  assert.equal(a.xhr(), 5, 'Retour : rien envoyé');
 });
 
 test('Overseerr masqué : pas de tuile, même configuré', () => {
