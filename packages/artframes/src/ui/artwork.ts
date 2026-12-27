@@ -12,6 +12,7 @@ import { Timers, Tracker } from './job';
 // Liste d'où vient l'œuvre (rangée, grille) : lue en direct, elle peut s'allonger (pages) pendant que la fiche est ouverte.
 export interface ArtworkSource {
   title: string;
+  back?: string;               // ce que Retour rend (« la liste » par défaut)
   count(): number;
   get(i: number): Artwork | null;
   near(i: number): void;       // la fiche en est là : demander la page suivante si la fin approche
@@ -75,7 +76,7 @@ export function createArtworkPanel(arg: ArtworkArg): Panel {
   var btnBox = div('afw-btns', col);
   var msg = div('afw-msg', root);
   var hint = div('afw-hint l', root);
-  div('afw-hint r', root, 'Retour : la liste, au même endroit');
+  div('afw-hint r', root, 'Retour : ' + (src.back || 'la liste') + ', au même endroit');
 
   var index = arg.index, art: Artwork | null = null, gone = false;
   var buttons: Button[] = [], btnEls: HTMLElement[] = [], focus = 0;

@@ -149,10 +149,14 @@ export const createArtframesMock = () => {
     // « Ma sélection » : les deux œuvres enregistrées (Art Frames d'aujourd'hui, sans year, museum ni picture_url), puis celles du
     // lot « AJ » d'après son contrat. Découvertes : ?kind=discovery.
     const base = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], proposed = fx['artworks-discovery'].body.artworks;
-    const arts = [...base, ...proposed];   // toutes, pour les images
+    // Playlist « fleurs » : 56 œuvres sur trois pages, titres repris d'une page à l'autre (lot « AJ », d'après son contrat).
+    const flowers = ['playlist-artworks', 'playlist-artworks-2', 'playlist-artworks-3'].flatMap((n) => fx[n].body.artworks);
+    const arts = [...base, ...proposed, ...flowers];   // toutes, pour les images
     const mine = [...kept.map((id) => proposed.find((a) => a.id === id)), ...base];
     const found = proposed.filter((a) => !kept.includes(a.id) && !hidden.includes(a.id));
-    const known = [...mine, ...found];
+    const known = [...mine, ...found, ...flowers];
+    // Œuvres d'une playlist, dans son ordre ; Découverte : ses trouvailles, gardées comprises.
+    const inPlaylist = { discovery: proposed.filter((a) => !hidden.includes(a.id)), 'pl-noel': fx['artworks-aj'].body.artworks.slice(1), 'pl-fleurs': flowers, 'pl-hiver': [] };
     const until = () => new Date(Date.now() + 2 * 3600e3).toISOString();
     const hold = (over) => { const end = until(); live = { artwork: null, playlist: null, radio: null, screen: { id: 'artwork', name: 'Artwork' }, pause: { reason: 'hold', until: end }, ...over(end) }; };
     const pic = /^\/api\/v1\/artworks\/([^/]+)\/picture\.jpg$/.exec(path);
@@ -172,6 +176,15 @@ export const createArtframesMock = () => {
     if (tile && method === 'GET') {
       const i = arts.findIndex((a) => a.id === tile[1]);
       return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afTile(arts[i].title, i), 'image/svg+xml'];
+    }
+    const pl = /^\/api\/v1\/playlists\/([^/]+)\/artworks$/.exec(path);
+    if (pl && method === 'GET') {
+      const works = inPlaylist[decodeURIComponent(pl[1])], cursor = u.searchParams.get('cursor');
+      if (!works) return send('show-unknown-playlist');
+      const from = cursor === null ? 0 : works.findIndex((a) => a.id === cursor) + 1;
+      if (cursor !== null && !from) return send('artworks-bad-cursor');
+      const page = works.slice(from, from + 24);
+      return [200, { artworks: page, next_cursor: from + 24 < works.length ? page[23].id : null }];
     }
     const route = method + ' ' + path;
     if (route === 'GET /api/v1/ping') return send('ping');

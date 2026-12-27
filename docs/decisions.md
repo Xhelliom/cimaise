@@ -1360,3 +1360,23 @@ Deuxième carte Cimaise du pilotage d'Art Frames (conclusion : `docs/pilotage-tv
 - **Coût.** `artframes.js` 29,4 → 35 Ko, toujours chargé à la première ouverture ; cinq lectures à l'ouverture au lieu de trois.
   `app.js` 49 968 → 50 149 o. Aucune dépendance, aucune minuterie de plus.
 - **Non fait.** Essai sur la Frame et contre un vrai Art Frames.
+
+## 2026-12-27 — Art Frames : une playlist s'ouvre sur la grille de ses œuvres
+
+- **Quoi.** OK sur une playlist ouvre ses œuvres, quatre par ligne (`ui/grid.ts`, maquette 4-grille.png), à la place de la fiche
+  simple. « Lancer sur la Frame » tient la place des filtres et a le focus. OK sur une œuvre ouvre sa fiche ; Retour rend la grille
+  au même endroit.
+- **Pour Explorer.** `createGridPanel` ne connaît pas les playlists : l'appelant (`ui/playlist.ts`) donne le titre, les boutons et
+  la lecture d'une page. Restera à y ajouter : changer le libellé d'un bouton et relire la liste quand un filtre change.
+- **Pages.** `GET /playlists/<id>/artworks`, 24 œuvres ; la suivante est demandée à trois lignes de la fin. En échec, elle est
+  redemandée au déplacement suivant.
+- **Mémoire.** 20 tuiles au plus, 32 vignettes au plus (3 lignes au-dessus du focus, 4 dessous) ; au-delà, adresse `blob:`
+  libérée et lecture en cours abandonnée. Tout est libéré sous une fiche et au Retour.
+- **Sorti de `home.ts`, commun aux deux écrans** : lecture par pages (`ui/works.ts`) et vignettes (`ui/thumbs.ts`). Les rangées de
+  « Chez moi » y gagnent l'abandon des vignettes devenues lointaines.
+- **Limites de l'API.** Pas de total : « 56 œuvres » s'affiche une fois la dernière page lue. Pas de `kind` : la fiche ouverte
+  depuis une playlist, Découverte comprise, ne propose ni « Garder » ni « Ne plus montrer » ; la rangée Découvertes le fait.
+- **Aperçu.** « fleurs » a 56 œuvres sur trois pages, écrites d'après `docs/api.md`, pas enregistrées.
+- **Coût.** `artframes.js` 35 → 39 Ko, toujours chargé à la première ouverture. `app.js` et `app.css` inchangés ; aucune dépendance,
+  aucune minuterie.
+- **Non fait.** Essai sur la Frame et contre un vrai Art Frames.

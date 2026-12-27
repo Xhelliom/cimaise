@@ -1,17 +1,17 @@
 Issue : codé
 
-**Fait** (types, build, ES5, CSS et tests verts : 928 réussis, 1 ignoré)
-- Quatre rangées qui défilent vers le bas : Ma sélection, Playlists, Découvertes (cachée si vide), Écrans. Pas d'onglets.
-- OK sur une playlist ouvre sa fiche ; « Lancer sur la Frame » l'envoie et suit le résultat. Pas prête : la fiche le dit, sans bouton.
-- Garder met l'œuvre en tête de Ma sélection (au retour de la fiche), Ne plus montrer la retire. Aucune liste n'est relue.
-- Radio en cours : « Plus comme « … » » et l'heure de fin en tête ; « Revenir à l'automatique » l'arrête.
-- Maquette de l'API complétée : elle retient ce qu'on lui demande. Tests complétés, captures 1920 × 1080 sur la carte, recette écrite ; recette de la carte « choisir une œuvre ou un écran » mise à jour.
+**Fait** (types, build, ES5, CSS et tests verts : 935 réussis, 1 ignoré)
+- OK sur une playlist ouvre la grille de ses œuvres, quatre par ligne ; « Lancer sur la Frame » a le focus et dit le résultat à côté.
+- OK sur une œuvre ouvre sa fiche ; Retour rend la grille sur la même œuvre, au même défilement.
+- Pages de 24 demandées en descendant ; 32 vignettes en mémoire au plus, le reste est libéré.
+- Playlist pas prête, vide ou introuvable : l'écran le dit. Pas prête : pas de bouton.
+- La grille ne connaît pas les playlists : Explorer lui donnera son titre, ses boutons et sa lecture. Il restera à lui ajouter le changement de filtre.
+- Maquette de l'API et tests complétés, captures 1920 × 1080 et recette sur la carte.
 
-**Écarts avec la maquette, faute de donnée dans l'API**
-- Le nombre d'œuvres de Ma sélection ne s'affiche qu'une fois la dernière page lue (tout de suite jusqu'à 24 œuvres).
-- Pas de « 5 œuvres » sous une playlist : `/playlists` ne donne pas de nombre.
+**Écarts, faute de donnée dans l'API**
+- Le nombre d'œuvres ne s'affiche qu'une fois la dernière page lue (tout de suite jusqu'à 24).
+- Depuis une playlist, Découverte comprise, la fiche ne propose ni « Garder » ni « Ne plus montrer » : l'API n'y dit pas si l'œuvre est une découverte.
 
 **Pas fait**
-- Rien n'a été essayé sur la Frame ni contre un vrai Art Frames. Playlists, radio et refus de la maquette sont écrits d'après `docs/api.md`, pas enregistrés.
-- L'œuvre du jour n'est plus en tête : elle n'est pas dans la maquette validée.
+- Rien n'a été essayé sur la Frame ni contre un vrai Art Frames : l'aperçu suit `docs/api.md` (branche homelab).
 - Pas de commit : les changements sont dans le worktree.

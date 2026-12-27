@@ -16,7 +16,10 @@
   "state-radio",
   "state-playlist",
   "show-empty-playlist",
-  "show-unknown-playlist"
+  "show-unknown-playlist",
+  "playlist-artworks",
+  "playlist-artworks-2",
+  "playlist-artworks-3"
  ],
  "ping": {
   "status": 200,
@@ -500,6 +503,534 @@
   "status": 404,
   "body": {
    "status": "unknown-playlist"
+  }
+ },
+ "playlist-artworks": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-irises",
+     "museum": "J. Paul Getty Museum",
+     "picture_url": "/api/v1/artworks/aj-irises/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-irises/tile.jpg?v=0",
+     "title": "Irises",
+     "year": "1889"
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-02",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-02/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-02/tile.jpg?v=0",
+     "title": "Sunflowers",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-03",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-03/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-03/tile.jpg?v=0",
+     "title": "Almond Blossom",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-04",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-04/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-04/tile.jpg?v=0",
+     "title": "Roses",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-05",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-05/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-05/tile.jpg?v=0",
+     "title": "Oleanders",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-06",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-06/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-06/tile.jpg?v=0",
+     "title": "Water Lilies",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-07",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-07/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-07/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-08",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-08/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-08/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-09",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-09/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-09/tile.jpg?v=0",
+     "title": "Chrysanthemums",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-10",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-10/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-10/tile.jpg?v=0",
+     "title": "Poppy Field",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-11",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-11/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-11/tile.jpg?v=0",
+     "title": "Picking Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-12",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-12/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-12/tile.jpg?v=0",
+     "title": "Spring Bouquet",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-13",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-13/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-13/tile.jpg?v=0",
+     "title": "Flowers in a Vase",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-14",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-14/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-14/tile.jpg?v=0",
+     "title": "Peonies",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-15",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-15/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-15/tile.jpg?v=0",
+     "title": "Vase of White Lilacs and Roses",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-16",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-16/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-16/tile.jpg?v=0",
+     "title": "Roses and Lilies",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-17",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-17/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-17/tile.jpg?v=0",
+     "title": "Asters and Fruit on a Table",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-18",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-18/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-18/tile.jpg?v=0",
+     "title": "Still Life with Flowers and Fruit",
+     "year": ""
+    },
+    {
+     "artist": "Jan Davidsz. de Heem",
+     "id": "aj-fleur-19",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-19/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-19/tile.jpg?v=0",
+     "title": "Vase of Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Jan van Huysum",
+     "id": "aj-fleur-20",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-20/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-20/tile.jpg?v=0",
+     "title": "Flowers in an Urn",
+     "year": ""
+    },
+    {
+     "artist": "Rachel Ruysch",
+     "id": "aj-fleur-21",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-21/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-21/tile.jpg?v=0",
+     "title": "Still Life with Flowers",
+     "year": ""
+    },
+    {
+     "artist": "Ambrosius Bosschaert the Elder",
+     "id": "aj-fleur-22",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-22/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-22/tile.jpg?v=0",
+     "title": "Flower Still Life",
+     "year": ""
+    },
+    {
+     "artist": "Jan Brueghel the Elder",
+     "id": "aj-fleur-23",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-23/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-23/tile.jpg?v=0",
+     "title": "Bouquet in a Clay Vase",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-24",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-24/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-24/tile.jpg?v=0",
+     "title": "Sunflowers (2)",
+     "year": ""
+    }
+   ],
+   "next_cursor": "aj-fleur-24"
+  }
+ },
+ "playlist-artworks-2": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-25",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-25/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-25/tile.jpg?v=0",
+     "title": "Almond Blossom (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-26",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-26/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-26/tile.jpg?v=0",
+     "title": "Roses (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-27",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-27/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-27/tile.jpg?v=0",
+     "title": "Oleanders (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-28",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-28/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-28/tile.jpg?v=0",
+     "title": "Water Lilies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-29",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-29/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-29/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-30",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-30/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-30/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-31",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-31/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-31/tile.jpg?v=0",
+     "title": "Chrysanthemums (2)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-32",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-32/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-32/tile.jpg?v=0",
+     "title": "Poppy Field (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-33",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-33/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-33/tile.jpg?v=0",
+     "title": "Picking Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-34",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-34/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-34/tile.jpg?v=0",
+     "title": "Spring Bouquet (2)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-35",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-35/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-35/tile.jpg?v=0",
+     "title": "Flowers in a Vase (2)",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-36",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-36/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-36/tile.jpg?v=0",
+     "title": "Peonies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Édouard Manet",
+     "id": "aj-fleur-37",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-37/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-37/tile.jpg?v=0",
+     "title": "Vase of White Lilacs and Roses (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-38",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-38/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-38/tile.jpg?v=0",
+     "title": "Roses and Lilies (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-39",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-39/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-39/tile.jpg?v=0",
+     "title": "Asters and Fruit on a Table (2)",
+     "year": ""
+    },
+    {
+     "artist": "Henri Fantin-Latour",
+     "id": "aj-fleur-40",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-40/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-40/tile.jpg?v=0",
+     "title": "Still Life with Flowers and Fruit (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan Davidsz. de Heem",
+     "id": "aj-fleur-41",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-41/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-41/tile.jpg?v=0",
+     "title": "Vase of Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan van Huysum",
+     "id": "aj-fleur-42",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-42/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-42/tile.jpg?v=0",
+     "title": "Flowers in an Urn (2)",
+     "year": ""
+    },
+    {
+     "artist": "Rachel Ruysch",
+     "id": "aj-fleur-43",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-43/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-43/tile.jpg?v=0",
+     "title": "Still Life with Flowers (2)",
+     "year": ""
+    },
+    {
+     "artist": "Ambrosius Bosschaert the Elder",
+     "id": "aj-fleur-44",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-44/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-44/tile.jpg?v=0",
+     "title": "Flower Still Life (2)",
+     "year": ""
+    },
+    {
+     "artist": "Jan Brueghel the Elder",
+     "id": "aj-fleur-45",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-45/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-45/tile.jpg?v=0",
+     "title": "Bouquet in a Clay Vase (2)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-46",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-46/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-46/tile.jpg?v=0",
+     "title": "Sunflowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-47",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-47/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-47/tile.jpg?v=0",
+     "title": "Almond Blossom (3)",
+     "year": ""
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-48",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-48/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-48/tile.jpg?v=0",
+     "title": "Roses (3)",
+     "year": ""
+    }
+   ],
+   "next_cursor": "aj-fleur-48"
+  }
+ },
+ "playlist-artworks-3": {
+  "status": 200,
+  "body": {
+   "artworks": [
+    {
+     "artist": "Vincent van Gogh",
+     "id": "aj-fleur-49",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-49/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-49/tile.jpg?v=0",
+     "title": "Oleanders (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-50",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-50/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-50/tile.jpg?v=0",
+     "title": "Water Lilies (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-51",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-51/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-51/tile.jpg?v=0",
+     "title": "The Artist’s Garden at Giverny (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-52",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-52/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-52/tile.jpg?v=0",
+     "title": "Bouquet of Sunflowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-53",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-53/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-53/tile.jpg?v=0",
+     "title": "Chrysanthemums (3)",
+     "year": ""
+    },
+    {
+     "artist": "Claude Monet",
+     "id": "aj-fleur-54",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-54/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-54/tile.jpg?v=0",
+     "title": "Poppy Field (3)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-55",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-55/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-55/tile.jpg?v=0",
+     "title": "Picking Flowers (3)",
+     "year": ""
+    },
+    {
+     "artist": "Auguste Renoir",
+     "id": "aj-fleur-56",
+     "museum": "Wikimedia Commons",
+     "picture_url": "/api/v1/artworks/aj-fleur-56/picture.jpg?v=0",
+     "tile_url": "/api/v1/artworks/aj-fleur-56/tile.jpg?v=0",
+     "title": "Spring Bouquet (3)",
+     "year": ""
+    }
+   ],
+   "next_cursor": null
   }
  }
 }
