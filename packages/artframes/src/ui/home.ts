@@ -1,20 +1,17 @@
 import { Panel } from '../../../tv-core/src/router/router';
 import { Key } from '../../../tv-core/src/keys';
 import { createRow, TileInfo, VirtualList } from '../../../tv-core/src/virtual/list';
-import { Abortable, ArtFramesConfig, ArtFramesError, Artwork, Http, Job, Layout, TvState } from '../api/types';
-import { getJob, getState, listArtworks, listLayouts, resume, show } from '../api/client';
+import { Abortable, ArtFramesConfig, Artwork, Http, Layout, TvState } from '../api/types';
+import { getState, listArtworks, listLayouts, resume, show } from '../api/client';
 import { revokeTile, TileLoader } from '../api/tile';
+import { ARTWORK_CSS, createArtworkPanel } from './artwork';
+import { createTracker, errorText, REAL_TIMERS, Timers } from './job';
 
 // Écran Art Frames (V1 de docs/pilotage-tv.md d'art-frames) : en tête ce que la Frame montre et l'œuvre du jour ; rangée
 // « Ma sélection » (vignettes 480×270 de l'API, virtualisée) ; rangée « Écrans » (Matin, Météo, Actualités, Photos, prêts
-// seulement) ; OK = afficher (POST /show puis suivi de la tâche) ; pastille « Revenir à l'œuvre du jour » (POST /resume).
+// seulement). OK sur une œuvre ouvre sa fiche (artwork.ts), sans rien envoyer ; OK sur un écran l'affiche aussitôt (POST /show
+// puis suivi de la tâche, job.ts) ; pastille « Revenir à l'œuvre du jour » (POST /resume).
 // Retour n'est pas consommé : le routeur dépile, rien n'est envoyé. Aucune minuterie hors du suivi d'une tâche.
-
-export interface Timers { setTimeout(f: () => void, ms: number): any; clearTimeout(id: any): void; }
-var REAL: Timers = {
-  setTimeout: function (f, ms) { return setTimeout(f, ms); },
-  clearTimeout: function (id) { clearTimeout(id); }
-};
 
 export interface ArtFramesArg {
   http: Http;
@@ -24,38 +21,15 @@ export interface ArtFramesArg {
   tv?: string;                              // TV d'Art Frames (« main » par défaut)
   doc?: Document;
   timers?: Timers;
+  nav: { push(p: Panel): void; pop(): void };   // routeur : la fiche s'empile sur cet écran
 }
 
 // Écrans de la V1, dans cet ordre, avec leur nom français (l'API rend le nom anglais du site).
 var SCREENS: { [id: string]: string } = { morning: 'Matin', weather: 'Météo', news: 'Actualités', photos: 'Photos' };
 var SCREEN_ORDER = ['morning', 'weather', 'news', 'photos'];
 
-// Motifs d'une tâche refusée ou non confirmée (docs/api.md d'art-frames), dits en clair ; sinon le message d'Art Frames.
-var REASONS: { [r: string]: string } = {
-  watching: 'un programme est en cours sur la TV',
-  'tv-mode': 'la TV est restée en mode TV',
-  'no-reply': 'la TV ne répond plus',
-  asleep: 'la TV est en veille',
-  unknown: 'l’état de la TV est inconnu',
-  unpaired: 'la TV n’est pas appairée à Art Frames',
-  changed: 'la TV a quitté le mode Art pendant l’envoi',
-  blanked: 'l’écran est éteint (test)',
-  'room-empty': 'l’écran est éteint : pièce vide',
-  busy: 'une autre mise à jour dure trop longtemps',
-  unconfirmed: 'la TV n’a pas confirmé',
-  pending: 'Art Frames prépare encore les données de l’écran',
-  cancelled: 'la commande a été annulée',
-  failed: 'la mise à jour a échoué'
-};
-
-var POLL_MS = 1000;
-var POLL_MAX = 45;     // avec artMode, Art Frames attend jusqu'à 15 s le mode Art, après la file : 45 s laissent de la marge
 var AHEAD = 6;         // œuvres restantes avant la fin de la rangée : la page suivante est demandée
 var KEEP = 12;         // vignettes gardées de part et d'autre du focus ; au-delà, l'adresse blob: est libérée
-
-export function reasonText(j: Job): string {
-  return (j.reason && REASONS[j.reason]) || j.message || j.reason || 'motif inconnu';
-}
 
 // Heure locale « 17:17 » d'un horodatage ISO 8601 d'Art Frames (« 2026-12-05T16:17:12.603951+00:00 », microsecondes
 // comprises : analysé à la main plutôt que par Date.parse, dont le moteur de 2019 n'est pas garanti sur ce format).
@@ -83,7 +57,7 @@ export function describeState(s: TvState): { now: string; mode: string } {
   return { now: now, mode: mode };
 }
 
-export var CSS =
+export var CSS = ARTWORK_CSS +
   '.af{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#15120f;color:#f4eee4;font-family:Outfit,sans-serif;font-weight:300}' +
   '.af-head{position:absolute;left:120px;top:56px;width:1060px}' +
   '.af-sur{font-size:24px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:#d6b679}' +
@@ -103,8 +77,8 @@ export var CSS =
   '.af .vtile{border-radius:12px;background:#2a241e}' +
   '.af .vimg{position:absolute;left:0;top:0;width:480px;height:270px;border-radius:12px}' +
   '.af .vimg:not([src]){visibility:hidden}' +
-  // Titre de l'œuvre sur un dégradé fixe (image de fond, aucun filtre) ; nom de l'écran centré sur sa carte.
-  '.af-r1 .vlabel{position:absolute;left:0;bottom:0;width:440px;padding:40px 20px 16px;border-radius:0 0 12px 12px;font-size:26px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7))}' +
+  // Titre de l'œuvre sur un dégradé fixe (image de fond, aucun filtre ; top:auto annule le top des affiches Plex d'app.css) ; nom de l'écran centré sur sa carte.
+  '.af-r1 .vlabel{position:absolute;left:0;top:auto;bottom:0;width:440px;padding:40px 20px 16px;border-radius:0 0 12px 12px;font-size:26px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7))}' +
   '.af-r2 .vlabel{position:absolute;left:0;top:0;width:360px;line-height:160px;text-align:center;font-size:36px;font-weight:500}' +
   '.af-box.on .vtile.focus{box-shadow:0 0 0 6px rgba(244,238,228,.95);z-index:1}' +
   '.af .vbadge{position:absolute;left:14px;top:14px;height:36px;padding:0 16px;border-radius:18px;font-size:22px;font-weight:500;line-height:36px;background:#d6b679;color:#15120f}';
@@ -112,7 +86,7 @@ export var CSS =
 var ART_W = 480, ART_H = 270, SCR_W = 360, SCR_H = 160, GAP = 40;
 
 export function createArtFramesPanel(arg: ArtFramesArg): Panel {
-  var doc = arg.doc || document, timers = arg.timers || REAL, tv = arg.tv || 'main';
+  var doc = arg.doc || document, timers = arg.timers || REAL_TIMERS, tv = arg.tv || 'main';
   function div(cls: string, text?: string): HTMLElement {
     var d = doc.createElement('div');
     d.className = cls;
@@ -143,13 +117,14 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   var thumbs: { [id: string]: string } = {}, loading: { [id: string]: Abortable } = {};
   var reqs: { [k: string]: Abortable | null } = {};
   var active = 0;            // -1 : pastille ; 0 : Ma sélection ; 1 : Écrans
-  var busy = false, pollId: any = null, gone = false, held = false, binding = false;
+  var gone = false, held = false, binding = false;
 
   function say(t: string): void { msg.textContent = t; }
 
-  function fail(err: ArtFramesError): string {
-    return err.code === 'config' ? 'Art Frames non configuré (Réglages > Apps intégrées)' : err.message;
-  }
+  var tracker = createTracker({
+    http: arg.http, config: arg.config, timers: timers, artMode: arg.artMode, onSettled: function () { loadState(); }
+  });
+  tracker.listen(say);
 
   // Vignette d'une œuvre : lue à la première demande d'une tuile posée (visible ou marge), jamais au-delà.
   function thumb(a: Artwork): string | null {
@@ -206,12 +181,12 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     var img = thumb(a);
     binding = false;
     return { title: a.title || 'Sans titre', image: img, badge: a.id === shownArtwork() ? { text: 'Affichée', cls: 'on' } : null };
-  }, function (i) { if (arts[i]) send({ artwork: arts[i].id }, '« ' + (arts[i].title || 'Sans titre') + ' »'); });
+  }, function (i) { if (arts[i]) openArtwork(i); });
 
   var scrRow = addRow('Écrans', 'af-r2', SCR_W, SCR_H, function (i) {
     var l = screens[i];
     return l ? { title: SCREENS[l.id] || l.name, badge: l.id === shownScreen() ? { text: 'Affiché', cls: 'on' } : null } : null;
-  }, function (i) { if (screens[i]) send({ layout: screens[i].id }, 'écran ' + (SCREENS[screens[i].id] || screens[i].name)); });
+  }, function (i) { if (screens[i]) showScreen(screens[i].id, 'écran ' + (SCREENS[screens[i].id] || screens[i].name)); });
 
   var rows = [artRow, scrRow];
 
@@ -237,7 +212,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     if (reqs.state) reqs.state.abort();
     reqs.state = getState(arg.http, arg.config(), tv, function (err, s) {
       reqs.state = null;
-      if (err || !s) { nowEl.textContent = fail(err!); return; }
+      if (err || !s) { nowEl.textContent = errorText(err!); return; }
       state = s;
       paintState();
     });
@@ -247,7 +222,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     if (reqs.arts || artsDone) return;
     reqs.arts = listArtworks(arg.http, arg.config(), cursor, function (err, p) {
       reqs.arts = null;
-      if (err || !p) { if (!arts.length) artRow.empty.textContent = fail(err!); return; }
+      if (err || !p) { if (!arts.length) artRow.empty.textContent = errorText(err!); return; }
       for (var i = 0; i < p.artworks.length; i++) arts.push(p.artworks[i]);
       cursor = p.nextCursor;
       artsDone = !cursor;
@@ -259,7 +234,7 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
   function loadScreens(): void {
     reqs.screens = listLayouts(arg.http, arg.config(), function (err, ls) {
       reqs.screens = null;
-      if (err || !ls) { scrRow.empty.textContent = fail(err!); return; }
+      if (err || !ls) { scrRow.empty.textContent = errorText(err!); return; }
       screens = [];
       for (var k = 0; k < SCREEN_ORDER.length; k++) {
         for (var i = 0; i < ls.length; i++) if (ls[i].id === SCREEN_ORDER[k] && ls[i].ready) screens.push(ls[i]);
@@ -269,58 +244,46 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     });
   }
 
-  function stopPoll(): void { if (pollId !== null) { timers.clearTimeout(pollId); pollId = null; } }
-
-  function finish(text: string): void {
-    busy = false;
-    say(text);
-    loadState();
-  }
-
-  // Suivi de la tâche jusqu'à shown, refused ou unconfirmed ; un seul « afficher » à la fois.
-  function follow(job: string, what: string, n: number): void {
-    pollId = timers.setTimeout(function () {
-      pollId = null;
-      reqs.job = getJob(arg.http, arg.config(), job, function (err, j) {
-        reqs.job = null;
-        if (gone) return;
-        if (err || !j) {
-          finish(err && err.reason === 'unknown-job' ? 'Résultat inconnu : Art Frames a oublié la demande' : 'Suivi impossible : ' + fail(err!));
-          return;
-        }
-        if (j.state === 'shown') return finish((arg.artMode ? 'Sur la Frame maintenant : ' : 'S’affichera en mode Art : ') + what);
-        if (j.state === 'refused') return finish('Refusé : ' + reasonText(j));
-        if (j.state === 'unconfirmed') return finish('Envoyé, mais la TV n’a pas confirmé le mode Art : ' + what);
-        if (n + 1 >= POLL_MAX) return finish('Toujours en attente : voir la page Art Frames');
-        say((arg.artMode ? 'Passage en mode Art : ' : 'Envoi : ') + what + '…');
-        follow(job, what, n + 1);
-      });
-    }, POLL_MS);
-  }
-
-  function send(target: { artwork?: string; layout?: string }, what: string): void {
-    if (busy) { say('Une demande est déjà en cours'); return; }
-    busy = true;
-    say('Envoi : ' + what + '…');
-    reqs.show = show(arg.http, arg.config(), { tv: tv, artwork: target.artwork, layout: target.layout, artMode: arg.artMode }, function (err, job) {
-      reqs.show = null;
-      if (err || !job) {
-        busy = false;
-        say(err && (err.code === 'unreachable' || err.code === 'config' || err.code === 'format') ? fail(err) : 'Refusé : ' + fail(err!));
-        return;
+  // Fiche d'une œuvre de « Ma sélection ». La rangée garde son focus : Retour la rend au même endroit.
+  function openArtwork(i: number): void {
+    arg.nav.push(createArtworkPanel({
+      http: arg.http, tiles: arg.tiles, config: arg.config, artMode: arg.artMode, tv: tv, doc: doc, timers: timers, tracker: tracker,
+      index: i,
+      close: arg.nav.pop,
+      source: {
+        title: 'Ma sélection',
+        count: function () { return arts.length; },
+        get: function (k) { return arts[k] || null; },
+        near: function (k) { if (k >= arts.length - AHEAD) moreArts(); },
+        hidden: removeArt
       }
-      follow(job, what, 0);
+    }));
+  }
+
+  function removeArt(id: string): void {
+    var f = artRow.list.focus.index;
+    for (var i = 0; i < arts.length; i++) {
+      if (arts[i].id !== id) continue;
+      arts.splice(i, 1);
+      if (thumbs[id]) { revokeTile(thumbs[id]); delete thumbs[id]; }
+      artRow.list.setCount(arts.length);
+      if (i < f) artRow.list.setFocus(f - 1);
+      if (!arts.length) artRow.empty.textContent = 'Aucune œuvre dans « Ma sélection »';
+      return;
+    }
+  }
+
+  function showScreen(layout: string, what: string): void {
+    tracker.run('Envoi : ' + what + '…', function (done) {
+      return show(arg.http, arg.config(), { tv: tv, layout: layout, artMode: arg.artMode }, function (err, job) { done(err, job, { what: what }); });
     });
   }
 
   function resumeProgram(): void {
-    if (busy) { say('Une demande est déjà en cours'); return; }
-    busy = true;
-    say('Retour au programme…');
-    reqs.resume = resume(arg.http, arg.config(), tv, function (err) {
-      reqs.resume = null;
-      if (err) { busy = false; say(err.code === 'unreachable' || err.code === 'config' ? fail(err) : 'Refusé : ' + fail(err)); return; }
-      finish('Le programme reprend : l’œuvre du jour revient au prochain passage');
+    tracker.run('Retour au programme…', function (done) {
+      return resume(arg.http, arg.config(), tv, function (err) {
+        done(err, null, undefined, 'Le programme reprend : l’œuvre du jour revient au prochain passage');
+      });
     });
   }
 
@@ -352,12 +315,14 @@ export function createArtFramesPanel(arg: ArtFramesArg): Panel {
     },
     resume: function () {
       held = false;
+      tracker.listen(say);
+      say(tracker.text());
       for (var i = 0; i < rows.length; i++) { rows[i].list.refresh(); rows[i].list.restore(); }
     },
     // Retour : requêtes de lecture et suivi abandonnés ; une demande déjà envoyée suit son cours côté Art Frames.
     destroy: function () {
       gone = true;
-      stopPoll();
+      tracker.destroy();
       for (var k in reqs) if (reqs[k]) reqs[k]!.abort();
       for (var i = 0; i < rows.length; i++) rows[i].list.release();
       dropThumbs();

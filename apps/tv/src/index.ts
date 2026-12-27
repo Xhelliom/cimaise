@@ -78,7 +78,7 @@ var home = createHome({
     if (id === 'artframes') {
       // Chunk artframes.js : injecté à la première ouverture seulement, jamais s'il est masqué (aucune requête avant).
       if (!moduleEnabled('artframes', loadStored().prefs)) { home.notify('Art Frames est masqué (Réglages > Apps intégrées)'); return; }
-      router.pushLazy(artframes, function (m) { return m.createPanel(); }, function () { home.notify('Art Frames : chargement impossible'); });
+      router.pushLazy(artframes, function (m) { return m.createPanel({ nav: { push: function (p: Panel) { router.push(p); }, pop: function () { router.pop(); } } }); }, function () { home.notify('Art Frames : chargement impossible'); });
       return;
     }
     if (id !== 'plex') { home.notify('Module inconnu : ' + id); return; }
