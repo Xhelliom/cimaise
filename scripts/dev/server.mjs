@@ -135,60 +135,85 @@ const afSessionScript = async () => [`try{var k='cimaise.v1',d=JSON.parse(localS
 const afTile = (title, n) => `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="240" y="145" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`;
 // Image entière : proportions variées, jamais plus de 1040×780 (contrat de picture.jpg).
 const afPicture = (title, n) => { const [w, h] = [[900, 758], [1040, 640], [560, 780]][n % 3]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${['#6a7f73', '#8a4b3c', '#3c5a8a'][n % 3]}"/><text x="${w / 2}" y="${h / 2}" font-family="sans-serif" font-size="32" fill="#fff" text-anchor="middle">${title.replace(/[<&]/g, '')}</text></svg>`; };
-export const artframesMock = (method, url, auth, body) => {
-  const fx = JSON.parse(readFileSync(`${root}mocks/artframes/api.json`, 'utf8'));
-  const send = (name) => [fx[name].status, fx[name].body];
-  const u = new URL(url, 'http://maquette'), path = u.pathname.replace(/^\/__artframes/, '');
-  if (!path.startsWith('/api/v1/')) return [404, { status: 'not-found' }];
-  if (auth !== 'Bearer ' + AF_TOKEN) return send('signed-out');
-  // « Ma sélection » : les deux œuvres enregistrées (Art Frames d'aujourd'hui, sans year, museum ni picture_url), puis celles du
-  // lot « AJ » d'après son contrat. Découvertes : ?kind=discovery.
-  const mine = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], found = fx['artworks-discovery'].body.artworks;
-  const arts = [...mine, ...found];
-  const pic = /^\/api\/v1\/artworks\/([^/]+)\/picture\.jpg$/.exec(path);
-  if (pic && method === 'GET') {
-    const i = arts.findIndex((a) => a.id === pic[1] && a.picture_url);
-    return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afPicture(arts[i].title, i), 'image/svg+xml'];
-  }
-  const act = /^\/api\/v1\/artworks\/([^/]+)\/(keep|hide)$/.exec(path);
-  if (act && method === 'POST') {
-    const a = (act[2] === 'keep' ? arts : found).find((x) => x.id === act[1]);
-    if (!a) return send('show-unknown-artwork');
-    return act[2] === 'keep' ? [200, { status: 'kept', artwork: a }] : send('hide');
-  }
-  const tile = /^\/api\/v1\/artworks\/([^/]+)\/tile\.jpg$/.exec(path);
-  if (tile && method === 'GET') {
-    const i = arts.findIndex((a) => a.id === tile[1]);
-    return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afTile(arts[i].title, i), 'image/svg+xml'];
-  }
-  const route = method + ' ' + path;
-  if (route === 'GET /api/v1/ping') return send('ping');
-  if (route === 'GET /api/v1/state') return u.searchParams.get('tv') && u.searchParams.get('tv') !== 'main' ? send('state-unknown-tv') : send('state');
-  if (route === 'GET /api/v1/artworks') {
-    if (u.searchParams.get('cursor')) return send('artworks-bad-cursor');
-    return u.searchParams.get('kind') === 'discovery' ? send('artworks-discovery') : [200, { artworks: mine, next_cursor: null }];
-  }
-  if (route === 'GET /api/v1/layouts') return send('layouts');
-  if (route === 'POST /api/v1/resume') return send('resume');
-  // Radio : l'œuvre « Blue » est trop peu connue (409), les autres partent.
-  if (route === 'POST /api/v1/radio') {
-    let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
-    if (!b || !b.artwork) return send('show-bad-request');
-    if (!arts.some((a) => a.id === b.artwork)) return send('show-unknown-artwork');
-    return b.artwork === mine[0].id ? send('radio-too-little-known') : [202, { job: 'maquette-1' }];
-  }
-  if (route === 'POST /api/v1/show') {
-    let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
-    if (!b || !b.artwork === !b.layout) return send('show-bad-request');
-    if (b.hold && !['next-change', 'hour', 'resumed'].includes(b.hold)) return send('show-bad-hold');
-    if (b.artwork && !arts.some((a) => a.id === b.artwork)) return send('show-unknown-artwork');
-    if (b.layout && !fx.layouts.body.layouts.some((l) => l.id === b.layout)) return [404, { status: 'unknown-layout' }];
-    return [202, { job: 'maquette-1' }];
-  }
-  if (route === 'GET /api/v1/jobs/maquette-1') return [200, { ...fx['job-shown'].body, id: 'maquette-1' }];
-  if (method === 'GET' && path.startsWith('/api/v1/jobs/')) return send('job-unknown');
-  return [404, { status: 'not-found' }];
+// La maquette retient ce qu'on lui demande (affichage, radio, playlist, garder, ne plus montrer) jusqu'à l'arrêt du serveur ;
+// createArtframesMock en rend une neuve.
+export const createArtframesMock = () => {
+  let live = null;                       // ce qui remplace l'état enregistré après un « afficher » ou une radio
+  const kept = [], hidden = [];          // identifiants, le dernier gardé en tête
+  return (method, url, auth, body) => {
+    const fx = JSON.parse(readFileSync(`${root}mocks/artframes/api.json`, 'utf8'));
+    const send = (name) => [fx[name].status, fx[name].body];
+    const u = new URL(url, 'http://maquette'), path = u.pathname.replace(/^\/__artframes/, '');
+    if (!path.startsWith('/api/v1/')) return [404, { status: 'not-found' }];
+    if (auth !== 'Bearer ' + AF_TOKEN) return send('signed-out');
+    // « Ma sélection » : les deux œuvres enregistrées (Art Frames d'aujourd'hui, sans year, museum ni picture_url), puis celles du
+    // lot « AJ » d'après son contrat. Découvertes : ?kind=discovery.
+    const base = [...fx.artworks.body.artworks, ...fx['artworks-aj'].body.artworks], proposed = fx['artworks-discovery'].body.artworks;
+    const arts = [...base, ...proposed];   // toutes, pour les images
+    const mine = [...kept.map((id) => proposed.find((a) => a.id === id)), ...base];
+    const found = proposed.filter((a) => !kept.includes(a.id) && !hidden.includes(a.id));
+    const known = [...mine, ...found];
+    const until = () => new Date(Date.now() + 2 * 3600e3).toISOString();
+    const hold = (over) => { const end = until(); live = { artwork: null, playlist: null, radio: null, screen: { id: 'artwork', name: 'Artwork' }, pause: { reason: 'hold', until: end }, ...over(end) }; };
+    const pic = /^\/api\/v1\/artworks\/([^/]+)\/picture\.jpg$/.exec(path);
+    if (pic && method === 'GET') {
+      const i = arts.findIndex((a) => a.id === pic[1] && a.picture_url);
+      return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afPicture(arts[i].title, i), 'image/svg+xml'];
+    }
+    const act = /^\/api\/v1\/artworks\/([^/]+)\/(keep|hide)$/.exec(path);
+    if (act && method === 'POST') {
+      const a = (act[2] === 'keep' ? known : found).find((x) => x.id === act[1]);
+      if (!a) return send('show-unknown-artwork');
+      if (act[2] === 'hide') { hidden.push(a.id); return send('hide'); }
+      if (!mine.includes(a)) kept.unshift(a.id);
+      return [200, { status: 'kept', artwork: a }];
+    }
+    const tile = /^\/api\/v1\/artworks\/([^/]+)\/tile\.jpg$/.exec(path);
+    if (tile && method === 'GET') {
+      const i = arts.findIndex((a) => a.id === tile[1]);
+      return i < 0 ? [404, { status: 'unknown-artwork' }] : [200, afTile(arts[i].title, i), 'image/svg+xml'];
+    }
+    const route = method + ' ' + path;
+    if (route === 'GET /api/v1/ping') return send('ping');
+    if (route === 'GET /api/v1/state') return u.searchParams.get('tv') && u.searchParams.get('tv') !== 'main' ? send('state-unknown-tv') : [200, live ? { ...fx.state.body, ...live } : fx.state.body];
+    if (route === 'GET /api/v1/artworks') {
+      if (u.searchParams.get('cursor')) return send('artworks-bad-cursor');
+      return u.searchParams.get('kind') === 'discovery' ? [200, { artworks: found, next_cursor: null }] : [200, { artworks: mine, next_cursor: null }];
+    }
+    if (route === 'GET /api/v1/layouts') return send('layouts');
+    if (route === 'GET /api/v1/playlists') return send('playlists');
+    if (route === 'POST /api/v1/resume') { live = null; return send('resume'); }
+    // Radio : l'œuvre « Blue » est trop peu connue (409), les autres partent.
+    if (route === 'POST /api/v1/radio') {
+      let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
+      if (!b || !b.artwork) return send('show-bad-request');
+      const from = known.find((a) => a.id === b.artwork);
+      if (!from) return send('show-unknown-artwork');
+      if (from.id === base[0].id) return send('radio-too-little-known');
+      hold((end) => ({ artwork: base.find((a) => a.id !== from.id && a.picture_url), radio: { name: `Plus comme « ${from.title} »`, until: end } }));
+      return [202, { job: 'maquette-1' }];
+    }
+    if (route === 'POST /api/v1/show') {
+      let b; try { b = JSON.parse(body || ''); } catch { return send('show-bad-request'); }
+      if (!b || [b.artwork, b.layout, b.playlist].filter(Boolean).length !== 1) return send('show-bad-request');
+      if (b.hold && !['next-change', 'hour', 'resumed'].includes(b.hold)) return send('show-bad-hold');
+      const art = known.find((a) => a.id === b.artwork), layout = fx.layouts.body.layouts.find((l) => l.id === b.layout);
+      const list = fx.playlists.body.playlists.find((p) => p.id === b.playlist);
+      if (b.artwork && !art) return send('show-unknown-artwork');
+      if (b.layout && !layout) return [404, { status: 'unknown-layout' }];
+      if (b.playlist && !list) return send('show-unknown-playlist');
+      if (list && !list.ready) return send('show-empty-playlist');
+      if (layout) hold(() => ({ screen: { id: layout.id, name: layout.name } }));
+      else if (art) hold(() => ({ artwork: art }));
+      else hold(() => ({ artwork: arts.find((a) => a.tile_url === list.tile_url), playlist: { id: list.id, name: list.name } }));
+      return [202, { job: 'maquette-1' }];
+    }
+    if (route === 'GET /api/v1/jobs/maquette-1') return [200, { ...fx['job-shown'].body, id: 'maquette-1' }];
+    if (method === 'GET' && path.startsWith('/api/v1/jobs/')) return send('job-unknown');
+    return [404, { status: 'not-found' }];
+  };
 };
+export const artframesMock = createArtframesMock();
 const artframesRoute = (req, res) => {
   const chunks = [];
   req.on('data', (c) => chunks.push(c));
